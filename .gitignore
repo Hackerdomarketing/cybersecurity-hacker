@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+relatorio-seguranca-modo-c/
+.auditoria-seguranca/
+ficha-de-teste*.json
