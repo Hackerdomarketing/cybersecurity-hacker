@@ -7,7 +7,7 @@
 
 [Leia em português (Brasil)](#pt-br)
 
-Your checkout can look fine in the code and still let a buyer pay R$ 1 for a R$ 497 course: the server trusts a price that came from the browser. A single-use coupon works 7 times because 20 orders arrived in the same instant. A secret key deleted from the code is still sitting in the git history. Reading the code only lets you *suspect* this kind of hole. **Mode C** sends the real requests to your test server and shows you which ones get through.
+Your checkout can look fine in the code and still let a buyer pay $1 for a $497 course: the server trusts a price that came from the browser. A single-use coupon works 7 times because 20 orders arrived in the same instant. A secret key deleted from the code is still sitting in the git history. Reading the code only lets you *suspect* this kind of hole. **Mode C** sends the real requests to your test server and shows you which ones get through.
 
 <p align="center"><img src="docs/imagens/ilustracao-golpe-do-preco-en.jpg" alt="Illustration: a monitor in a dark room shows a course checkout with the price $497 crossed out and $1 in its place, under a red VULNERABLE stamp, while a gloved hand rests on the keyboard" width="720"></p>
 <p align="center"><em>Illustration of the price-tampering attack. The real test output is right below.</em></p>
