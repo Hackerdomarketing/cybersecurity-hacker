@@ -4,3 +4,4 @@ __pycache__/
 relatorio-seguranca-modo-c/
 .auditoria-seguranca/
 ficha-de-teste*.json
+.playwright-mcp/
