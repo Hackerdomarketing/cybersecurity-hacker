@@ -1,5 +1,5 @@
 <a name="english"></a>
-<p align="center"><img src="docs/imagens/banner-cybersecurity-hacker.jpg" alt="Cybersecurity Hacker banner: a hooded figure with glowing red eyes stands in front of a giant padlock exploding into red shards, under the title in massive red metal letters" width="100%"></p>
+<p align="center"><img src="docs/imagens/banner-cybersecurity-hacker.jpg" alt="Cybersecurity Hacker banner: the title in red neon on the left and, on the right, a hooded figure with glowing red eyes facing the camera in a dark room full of red monitors showing code and a checkout page" width="100%"></p>
 
 # Cybersecurity Hacker
 
@@ -174,7 +174,7 @@ These files are written in *your* project folder, never in the skill folder.
 ---
 
 <a name="pt-br"></a>
-<p align="center"><img src="docs/imagens/banner-cybersecurity-hacker.jpg" alt="Banner do Cybersecurity Hacker: uma figura de capuz com olhos vermelhos brilhando, diante de um cadeado gigante explodindo em estilhaços vermelhos, sob o título em letras enormes de metal vermelho" width="100%"></p>
+<p align="center"><img src="docs/imagens/banner-cybersecurity-hacker.jpg" alt="Banner do Cybersecurity Hacker: o título em neon vermelho à esquerda e, à direita, uma figura de capuz com olhos vermelhos brilhando, de frente, numa sala escura cheia de monitores vermelhos com código e uma página de checkout" width="100%"></p>
 
 # Cybersecurity Hacker
 
