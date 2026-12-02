@@ -1,6 +1,7 @@
 ---
 name: cybersecurity-hacker
 description: "Auditoria de cybersecurity e LGPD em 3 modos. A (planejamento): antes de criar feature, API, checkout ou coleta de dados pessoais; checa LGPD-by-design, secrets, authz, 24 regras de AI vibe coding. B (revisão paranoica): 6 sub-agentes em paralelo leem o código em 40+ domínios (pagamentos, webhooks, multi-tenancy, LGPD, OWASP, IaC, LLM) e geram report.md + PLANO-IMPLEMENTACAO.md. C (ataque real em ambiente de teste): prova preço adulterado no checkout, cupom falso, cupom repetido ou usado em pedidos simultâneos, script/SQL em campos de login, login sem limite de tentativas, e acha chave de API exposta no código, no git e no site. Ativar quando: 'cybersecurity-hacker', 'auditoria de segurança', 'revisão paranóica de segurança', 'antes de deploy', 'compliance LGPD', 'pentest', 'testa se dá pra mudar o preço', 'testa cupom', 'testa o checkout', 'tem chave de API exposta', 'XSS no login'. Nunca corrige; entrega laudo e plano."
+author: Hackers Do Marketing
 created: 2026-05-19
 updated: 2026-12-02
 ---
@@ -457,5 +458,5 @@ Regra: termo técnico + explicação entre colchetes + analogia do mundo real.
 
 - **Conhecimento LGPD:** Lei 13.709/2018 + guias e resoluções da ANPD.
 - **Frameworks:** OWASP Top 10 / API Top 10 / LLM Top 10, AWS Well-Architected, Google SRE Book, NIST SSDF, CIS Benchmarks, Mozilla TLS Recommendations.
-- **Histórico:** criada em Maio 2026; MODO C, 37 manuais de referência e scripts adicionados em Dezembro 2026.
+- **Autor:** Hackers Do Marketing. Criada em Maio 2026; MODO C, 37 manuais de referência e scripts adicionados em Dezembro 2026.
 - **MODO C — fontes:** OWASP WSTG 4.10 (Business Logic), OWASP API Security Top 10 2023, PortSwigger Web Security Academy (race conditions, XSS, SQLi).
