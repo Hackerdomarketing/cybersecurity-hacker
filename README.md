@@ -1,5 +1,5 @@
 <a name="english"></a>
-<p align="center"><img src="docs/imagens/banner-cybersecurity-hacker.jpg" alt="Cybersecurity Hacker banner: a checkout card with price, coupon field and Pay button being scanned by a red laser line" width="100%"></p>
+<p align="center"><img src="docs/imagens/banner-cybersecurity-hacker.jpg" alt="Cybersecurity Hacker banner: a hooded figure seen from behind in a dark room, facing a wall of red monitors showing code and a checkout page" width="100%"></p>
 
 # Cybersecurity Hacker
 
@@ -9,7 +9,7 @@
 
 Your checkout can look fine in the code and still let a buyer pay R$ 1 for a R$ 497 course: the server trusts a price that came from the browser. A single-use coupon works 7 times because 20 orders arrived in the same instant. A secret key deleted from the code is still sitting in the git history. Reading the code only lets you *suspect* this kind of hole. **Mode C** sends the real requests to your test server and shows you which ones get through.
 
-<p align="center"><img src="docs/imagens/ilustracao-golpe-do-preco.jpg" alt="Illustration: the browser shows a course at R$ 497, an attacker edits the price in the request to R$ 1, and the server accepts the order at R$ 1, stamped VULNERÁVEL" width="720"></p>
+<p align="center"><img src="docs/imagens/ilustracao-golpe-do-preco.jpg" alt="Illustration: a monitor in a dark room shows the price R$ 497 crossed out and R$ 1 in its place, under a red VULNERÁVEL stamp, while a gloved hand rests on the keyboard" width="720"></p>
 <p align="center"><em>Illustration of the price-tampering attack. The real test output is right below.</em></p>
 
 ```text
@@ -49,7 +49,7 @@ The second command prints the start of a test sheet (`{ "_leia_me": ...`).
 
 ## First use
 
-<p align="center"><img src="docs/imagens/ilustracao-tres-modos.jpg" alt="Illustration of the three modes: A, a security blueprint with a padlock; B, six robot inspectors reviewing code at the same time; C, a checkout page hit by arrows in a test environment" width="720"></p>
+<p align="center"><img src="docs/imagens/ilustracao-tres-modos.jpg" alt="Illustration of the three modes: A, a blueprint with a padlock under a red lamp; B, six analysts reviewing code side by side in a dark war room; C, a checkout page locked in red crosshairs and hit by a laser" width="720"></p>
 <p align="center"><em>Illustration: A plans before coding · B reviews the code with 6 auditors · C attacks your test environment.</em></p>
 
 Open Claude Code inside your project folder and ask in plain words:
@@ -174,7 +174,7 @@ These files are written in *your* project folder, never in the skill folder.
 ---
 
 <a name="pt-br"></a>
-<p align="center"><img src="docs/imagens/banner-cybersecurity-hacker.jpg" alt="Banner do Cybersecurity Hacker: um cartão de checkout com preço, campo de cupom e botão de pagar sendo escaneado por uma linha de laser vermelha" width="100%"></p>
+<p align="center"><img src="docs/imagens/banner-cybersecurity-hacker.jpg" alt="Banner do Cybersecurity Hacker: uma figura de capuz, de costas, numa sala escura, diante de uma parede de monitores vermelhos com código e uma página de checkout" width="100%"></p>
 
 # Cybersecurity Hacker
 
@@ -184,7 +184,7 @@ These files are written in *your* project folder, never in the skill folder.
 
 O código do seu checkout pode parecer certo e ainda deixar alguém pagar R$ 1 num curso de R$ 497, porque o servidor confia no preço que veio do navegador. O cupom de uso único funciona 7 vezes porque 20 pedidos chegaram no mesmo instante. A chave secreta apagada do código continua guardada no histórico do git. Lendo o código, dá só para *suspeitar* desses buracos. O **Modo C** manda as requisições de verdade para o seu servidor de teste e mostra quais passam.
 
-<p align="center"><img src="docs/imagens/ilustracao-golpe-do-preco.jpg" alt="Ilustração: o navegador mostra um curso de R$ 497, um atacante troca o preço na requisição para R$ 1 e o servidor aceita o pedido de R$ 1, carimbado VULNERÁVEL" width="720"></p>
+<p align="center"><img src="docs/imagens/ilustracao-golpe-do-preco.jpg" alt="Ilustração: um monitor numa sala escura mostra o preço R$ 497 riscado e R$ 1 no lugar, sob um carimbo vermelho VULNERÁVEL, enquanto uma mão de luva repousa no teclado" width="720"></p>
 <p align="center"><em>Ilustração do golpe do preço. A saída real do teste está logo abaixo.</em></p>
 
 ```text
@@ -222,7 +222,7 @@ O segundo comando mostra o começo de uma ficha de teste (`{ "_leia_me": ...`).
 
 ## Primeiro uso
 
-<p align="center"><img src="docs/imagens/ilustracao-tres-modos.jpg" alt="Ilustração dos três modos: A, uma planta de segurança com cadeado; B, seis robôs inspetores revisando o código ao mesmo tempo; C, uma página de checkout atingida por flechas num ambiente de teste" width="720"></p>
+<p align="center"><img src="docs/imagens/ilustracao-tres-modos.jpg" alt="Ilustração dos três modos: A, uma planta com cadeado sob uma luminária vermelha; B, seis analistas revisando código lado a lado numa sala de comando escura; C, uma página de checkout na mira vermelha, atingida por um laser" width="720"></p>
 <p align="center"><em>Ilustração: A planeja antes de programar · B revisa o código com 6 auditores · C ataca o seu ambiente de teste.</em></p>
 
 Abra o Claude Code dentro da pasta do seu projeto e peça com palavras comuns:
