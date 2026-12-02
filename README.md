@@ -1,5 +1,5 @@
 <a name="english"></a>
-<p align="center"><img src="docs/imagens/banner-cybersecurity-hacker.jpg" alt="Cybersecurity Hacker banner: a hooded figure seen from behind in a dark room, facing a wall of red monitors showing code and a checkout page" width="100%"></p>
+<p align="center"><img src="docs/imagens/banner-cybersecurity-hacker.jpg" alt="Cybersecurity Hacker banner: a hooded figure with glowing red eyes stands in front of a giant padlock exploding into red shards, under the title in massive red metal letters" width="100%"></p>
 
 # Cybersecurity Hacker
 
@@ -9,7 +9,7 @@
 
 Your checkout can look fine in the code and still let a buyer pay R$ 1 for a R$ 497 course: the server trusts a price that came from the browser. A single-use coupon works 7 times because 20 orders arrived in the same instant. A secret key deleted from the code is still sitting in the git history. Reading the code only lets you *suspect* this kind of hole. **Mode C** sends the real requests to your test server and shows you which ones get through.
 
-<p align="center"><img src="docs/imagens/ilustracao-golpe-do-preco.jpg" alt="Illustration: a monitor in a dark room shows the price R$ 497 crossed out and R$ 1 in its place, under a red VULNERÁVEL stamp, while a gloved hand rests on the keyboard" width="720"></p>
+<p align="center"><img src="docs/imagens/ilustracao-golpe-do-preco-en.jpg" alt="Illustration: a monitor in a dark room shows a course checkout with the price $497 crossed out and $1 in its place, under a red VULNERABLE stamp, while a gloved hand rests on the keyboard" width="720"></p>
 <p align="center"><em>Illustration of the price-tampering attack. The real test output is right below.</em></p>
 
 ```text
@@ -174,7 +174,7 @@ These files are written in *your* project folder, never in the skill folder.
 ---
 
 <a name="pt-br"></a>
-<p align="center"><img src="docs/imagens/banner-cybersecurity-hacker.jpg" alt="Banner do Cybersecurity Hacker: uma figura de capuz, de costas, numa sala escura, diante de uma parede de monitores vermelhos com código e uma página de checkout" width="100%"></p>
+<p align="center"><img src="docs/imagens/banner-cybersecurity-hacker.jpg" alt="Banner do Cybersecurity Hacker: uma figura de capuz com olhos vermelhos brilhando, diante de um cadeado gigante explodindo em estilhaços vermelhos, sob o título em letras enormes de metal vermelho" width="100%"></p>
 
 # Cybersecurity Hacker
 
