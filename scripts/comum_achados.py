@@ -139,6 +139,9 @@ def juntar_duplicados(achados):
             unicos.append(dict(achado))
             continue
         igual["agentes"] = sorted(set(igual.get("agentes", [])) | set(achado.get("agentes", [])))
+        manuais = [m for m in re.split(r"\s*;\s*", f"{igual.get('referencia') or ''};{achado.get('referencia') or ''}")
+                   if m.strip()]
+        igual["referencia"] = "; ".join(dict.fromkeys(manuais)) or igual.get("referencia")
         if ORDEM.index(achado["severidade"]) < ORDEM.index(igual["severidade"]):
             for chave in ("severidade", "titulo", "impacto", "fix", "padrao_correto", "atacante"):
                 if achado.get(chave):

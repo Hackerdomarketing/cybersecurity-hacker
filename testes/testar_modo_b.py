@@ -76,6 +76,25 @@ class MesmoDefeito(unittest.TestCase):
         self.assertFalse(self.c.mesmo_defeito(a, b))
 
 
+class ConformidadeNaoSomeDoRelatorio(unittest.TestCase):
+    def test_lgpd_marcado_nao_e_seguranca_fica_na_prateleira_3(self):
+        with tempfile.TemporaryDirectory() as base:
+            pasta = Path(base)
+            achados = {"achados": [
+                {"severidade": "ALTO", "tipo": "conformidade", "dominio": "LGPD", "titulo": "Sem política de privacidade",
+                 "onde": "servidor.py:1", "encontrado": "-", "impacto": "-", "fix": "-", "conferencia": "nao_e_seguranca"},
+                {"severidade": "ALTO", "tipo": "vulnerabilidade", "dominio": "X", "titulo": "Falso alarme de código",
+                 "onde": "a.py:2", "encontrado": "-", "impacto": "-", "fix": "-", "conferencia": "nao_e_seguranca"}]}
+            (pasta / "achados.json").write_text(json.dumps(achados, ensure_ascii=False))
+            processo = rodar("gerar-plano-implementacao.py", pasta / "achados.json", "--saida", pasta, "--resumo", "x")
+            self.assertEqual(processo.returncode, 0, processo.stderr)
+            report = (pasta / "report.md").read_text()
+            prateleira_3 = report.split("## Prateleira 3")[1].split("\n## ")[0]
+            descartados = report.split("## Descartados na segunda conferência")[1].split("\n## ")[0]
+            self.assertIn("Sem política de privacidade", prateleira_3)
+            self.assertIn("Falso alarme de código", descartados)
+
+
 class ComCloudflare(unittest.TestCase):
     def test_divisao_de_trabalho_nos_seis_prompts(self):
         with tempfile.TemporaryDirectory() as base:

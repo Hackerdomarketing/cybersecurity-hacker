@@ -148,7 +148,9 @@ def conferir(pasta):
             achado["cinco_fatos"] = {k: v.get(k) for k in ("quem_controla_a_entrada", "o_que_ja_podia_antes",
                                                            "o_que_ganha", "quem_e_atingido", "o_que_precisa_ser_verdade")}
             severidade, reconhecida = normalizar_severidade(v.get("severidade_conferida"))
-            if reconhecida and v["veredito"] in ("confirmado", "incerto") and severidade != achado["severidade"]:
+            conta = v["veredito"] in ("confirmado", "incerto") or (
+                v["veredito"] == "nao_e_seguranca" and achado.get("tipo") in ("conformidade", "boa_pratica"))
+            if reconhecida and conta and severidade != achado["severidade"]:
                 achado["severidade_relatada"] = achado["severidade"]
                 achado["severidade"] = severidade
     for achado in dados["achados"]:

@@ -22,6 +22,12 @@ tentar derrubá-lo lendo o código. Não procure problemas novos — só julgue 
    - `nao_e_seguranca` — é preferência, estilo ou boa prática sem atacante; não é falha de segurança nem de lei.
    - `peca_de_ataque` — fraqueza real, mas sozinha não dá ganho: precisa de outra falha. Diga qual.
    - `incerto` — a linha que decide não pôde ser lida, ou depende de algo fora do código.
+4.1. **Achado de `tipo` `conformidade` ou `boa_pratica`:** não exija atacante. Confira se o fato é verdadeiro no
+   projeto (a política não existe, o log está desligado, o dado fica sem prazo) e se a regra citada se aplica (artigo
+   da LGPD, prática do manual). Fato verdadeiro e regra aplicável → `confirmado`; fato falso → `refutado`; a regra
+   não se aplica a este projeto → `nao_e_seguranca`. Boa prática ausente raramente passa de MÉDIO; descumprimento de
+   lei com dado pessoal real pode ser ALTO. Os cinco fatos continuam obrigatórios ("ninguém de fora" é resposta
+   válida em `quem_controla_a_entrada`).
 5. **Severidade conferida:** diga a severidade que VOCÊ daria (CRÍTICO, ALTO, MÉDIO, BAIXO ou VALIDAÇÃO HUMANA),
    pela mesma escala dos auditores. Se a pessoa só atinge a si mesma, a severidade é baixa.
 6. Se não leu a linha que decide, o veredito é `incerto`. Não adivinhe.

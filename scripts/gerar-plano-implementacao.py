@@ -141,7 +141,9 @@ def separar(achados):
     """Achados que a conferência derrubou não entram nas contagens nem no plano."""
     principais, descartados, pecas = [], [], []
     for a in achados:
-        if a.get("conferencia") in ("refutado", "nao_e_seguranca") and not a.get("confirmado_por_ataque"):
+        if a.get("conferencia") == "nao_e_seguranca" and a.get("tipo") in ("conformidade", "boa_pratica"):
+            principais.append(a)  # não é vulnerabilidade, e nem foi apresentado como uma: vai para a prateleira 3
+        elif a.get("conferencia") in ("refutado", "nao_e_seguranca") and not a.get("confirmado_por_ataque"):
             descartados.append(a)
         elif a.get("conferencia") == "peca_de_ataque" and not a.get("confirmado_por_ataque"):
             pecas.append(a)
@@ -166,6 +168,8 @@ def linha_do_achado(a):
         linhas.append(f"  - Gravidade ajustada na conferência (o auditor disse {a['severidade_relatada']})")
     if a.get("conferencia_motivo"):
         linhas.append(f"  - Conferência: {a['conferencia_motivo']}")
+    for fato in a.get("fatos_para_conferir", []):
+        linhas.append(f"  - Fato para conferir (a falha depende dele): {fato}")
     if a.get("nota_de_severidade"):
         linhas.append(f"  - Atenção: {a['nota_de_severidade']}")
     if a.get("tambem_relatado_como"):

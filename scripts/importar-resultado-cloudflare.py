@@ -64,14 +64,19 @@ MANUAL_POR_PALAVRA = [
 
 # palavras do achado → teste do MODO C que prova com o sistema rodando
 TESTE_POR_PALAVRA = [
-    (r"price_id|product swap|troca de produto|wrong product", "troca_de_produto"),
-    (r"price|amount|total|valor|pre[cç]o|quantity|quantidade", "preco"),
-    (r"coupon|cupom|discount|desconto", "cupom_falso"),
-    (r"webhook|signature|assinatura|replay|postback", "webhook_falso"),
-    (r"thank|obrigado|success page|order confirmation", "pagina_de_obrigado"),
-    (r"idor|other user|another user|outro (cliente|usu[aá]rio)|ownership|owner check", "idor"),
-    (r"rate.?limit|brute|lockout|login attempts|tentativas", "limite_de_tentativas"),
-    (r"sql|xss|injection|inje[cç][aã]o", "injecao"),
+    (r"\bprice_id\b|product swap|troca de produto|wrong product|unrelated price", "troca_de_produto"),
+    (r"\bprice|\bamount\b|\btotal\b|\bpre[cç]o|\bquantity\b|\bquantidade\b", "preco"),
+    (r"single-use|uso [úu]nico|\breus", "cupom_reuso"),
+    (r"\brace\b|\braced\b|race condition|corrida|concurrent|simult", "cupom_corrida"),
+    (r"\bstack|empilh|repeated|repetid|reaplic", "cupom_repetido"),
+    (r"invented|inventad|any code|qualquer cupom|fake coupon|cupom falso", "cupom_falso"),
+    (r"\bwebhook|\bpostback", "webhook_falso"),
+    (r"\breplay|dedup|idempot|same event|mesmo evento|reenvi", "webhook_repetido"),
+    (r"thank-you|thank you|\bobrigado\b|success page|order confirmation", "pagina_de_obrigado"),
+    (r"\bidor\b|other users?'? (orders?|data)|another user|outro (cliente|usu[aá]rio)|\bownership\b|owner check",
+     "idor"),
+    (r"rate.?limit|brute|lockout|login attempt|attempt limit|tentativas", "limite_de_tentativas"),
+    (r"\bsql\b|\bxss\b|injection|inje[cç][aã]o", "injecao"),
 ]
 
 
@@ -87,6 +92,11 @@ def testes_sugeridos(texto):
     for padrao, teste in TESTE_POR_PALAVRA:
         if re.search(padrao, texto, re.I) and teste not in vistos:
             vistos.append(teste)
+    cupom = re.search(r"\bcoupon|\bcupo(m|ns)\b|\bdiscount|\bdesconto", texto, re.I)
+    if cupom and not any(t.startswith("cupom_") for t in vistos):
+        vistos.append("cupom_falso")  # cupom sem detalhe: começa pelo teste mais simples
+    elif not cupom:
+        vistos = [t for t in vistos if not t.startswith("cupom_")]  # "race" ou "repetido" fora de cupom
     return vistos
 
 
@@ -205,8 +215,16 @@ def importar_revisao(pasta_cf, final):
         abertos = abertos_brutos
         nao_revisados.append("Cloudflare: sem final.json (o relatório final deles não foi gerado); "
                              "as etapas que não rodaram não estão listadas")
+    por_id = {a.get("id_cloudflare"): a for a in achados}
     for item in abertos:
-        if isinstance(item, dict):
+        if not isinstance(item, dict):
+            continue
+        dono = por_id.get(item.get("finding"))
+        fato = item.get("decides") or item.get("claim")
+        if dono is not None and fato:
+            # condição de um achado já listado: fica junto dele, não vira item solto
+            dono.setdefault("fatos_para_conferir", []).append(fato)
+        else:
             achados.append(fato_para_os_donos(item, "condição aberta"))
     return achados, nao_revisados, notas
 
@@ -289,21 +307,48 @@ def sugestoes_para_o_modo_c(achados):
     for a in achados:
         if a.get("conferencia") in ("refutado", "nao_e_seguranca"):
             continue
-        texto = " ".join(str(a.get(k, "")) for k in ("titulo", "dominio", "encontrado", "impacto"))
+        texto = " ".join(str(a.get(k, "")) for k in ("titulo", "dominio"))  # o caminho cita rotas de tudo: só ruído
         for teste in testes_sugeridos(texto):
             sugestoes.append({"teste": teste, "id": a.get("id_cloudflare"), "titulo": a["titulo"], "onde": a.get("onde")})
     return sugestoes
 
 
+def trechos(onde):
+    """Todos os trechos citados num "onde": "servidor.py:25, 90-91; app.ts:3" → [("servidor.py", 25, 25),
+    ("servidor.py", 90, 91), ("app.ts", 3, 3)]. O texto entre parênteses é explicação e não conta."""
+    achados = []
+    for parte in re.split(r";", str(onde or "")):
+        m = re.search(r"([\w./@\-]+\.[A-Za-z0-9]+):", parte)
+        if not m:
+            continue
+        resto = re.sub(r"\(.*?(\)|$)", "", parte[m.end():])
+        for inicio, fim in re.findall(r"(\d+)(?:\s*[-–]\s*(\d+))?", resto):
+            achados.append((m.group(1), int(inicio), int(fim or inicio)))
+    return achados
+
+
+def manuais(texto):
+    return set(re.findall(r"[\w\-]+\.md", str(texto or "")))
+
+
 def mesmo_local_e_manual(nosso, novo):
-    """Mesmo arquivo, até 3 linhas de distância e mesmo manual: o mesmo defeito, mesmo com títulos em línguas
-    diferentes (os nossos auditores escrevem em português, o Cloudflare em inglês)."""
-    arquivo_a, linha_a = _arquivo_e_linha(nosso.get("onde"))
-    arquivo_b, linha_b = _arquivo_e_linha(novo.get("onde"))
-    if not arquivo_a or arquivo_a != arquivo_b or linha_a is None or linha_b is None:
+    """O mesmo defeito, mesmo com títulos em línguas diferentes (nossos auditores escrevem em português, o
+    Cloudflare em inglês): a linha do Cloudflare cai dentro de um trecho curto que o nosso achado cita (com folga
+    de 3 linhas), e o trecho é bem curto ou os dois apontam o mesmo manual. Só vale para achado nosso de
+    vulnerabilidade: um achado de LGPD ou de boa prática costuma citar trechos longos e não é o mesmo defeito."""
+    if nosso.get("tipo") not in (None, "", "vulnerabilidade"):
         return False
-    manual_nosso = nosso.get("referencia") or manual_para(f"{nosso.get('dominio', '')} {nosso.get('titulo', '')}")
-    return abs(linha_a - linha_b) <= 3 and manual_nosso == novo.get("referencia")
+    alvo = trechos(novo.get("onde"))
+    if not alvo:
+        return False
+    arquivo, linha, _ = alvo[0]
+    manual_nosso = manuais(nosso.get("referencia")) or {manual_para(f"{nosso.get('dominio', '')} {nosso.get('titulo', '')}")}
+    for arquivo_nosso, inicio, fim in trechos(nosso.get("onde")):
+        if arquivo_nosso != arquivo or fim - inicio > 20 or not (inicio - 3 <= linha <= fim + 3):
+            continue
+        if fim - inicio <= 6 or manual_nosso & manuais(novo.get("referencia")):
+            return True
+    return False
 
 
 def desfazer_importacao_anterior(achados, lista_de_textos):
@@ -314,6 +359,7 @@ def desfazer_importacao_anterior(achados, lista_de_textos):
             continue
         vinculo = a.pop("vinculo_cloudflare", None)
         if vinculo:
+            a.pop("fatos_para_conferir", None)
             a["severidade"] = vinculo.get("severidade_antes", a["severidade"])
             a["agentes"] = [x for x in a.get("agentes", []) if x != ORIGEM]
             a["tambem_relatado_como"] = [x for x in a.get("tambem_relatado_como", []) if not x.startswith("Cloudflare:")]
@@ -337,6 +383,9 @@ def juntar_com_os_nossos(proprios, novos):
         igual["vinculo_cloudflare"] = {"id": novo.get("id_cloudflare"), "titulo": novo["titulo"],
                                        "conferencia": novo.get("conferencia"), "severidade_antes": igual["severidade"]}
         igual["agentes"] = sorted(set(igual.get("agentes", [])) | {ORIGEM})
+        if novo.get("fatos_para_conferir"):
+            igual["fatos_para_conferir"] = list(dict.fromkeys(igual.get("fatos_para_conferir", [])
+                                                              + novo["fatos_para_conferir"]))
         igual.setdefault("tambem_relatado_como", []).append(
             f"Cloudflare: {novo['titulo']} ({novo.get('onde')}, segunda conferência deles: {novo.get('conferencia') or '-'})")
         if novo.get("conferencia") not in ("refutado", "nao_e_seguranca", "peca_de_ataque") \

@@ -62,6 +62,19 @@ class Ponte(unittest.TestCase):
         self.assertTrue(any("etapa que não rodou" in x for x in dados["nao_revisados"]))
         self.assertTrue((self.nossa / "relatorio-cloudflare-original.md").exists())
 
+    def test_condicao_de_um_achado_fica_junto_dele(self):
+        pasta_cf = self.temporaria / "com-condicao"
+        shutil.copytree(CONTRATO / "amostra", pasta_cf)
+        final = json.loads((pasta_cf / "final.json").read_text())
+        alvo = final["findings"][0]["id"]
+        final["open"] = [{"id": alvo, "step": "unit review", "claim": "", "decides": "O gateway cobra este total.",
+                          "evidence": "", "finding": alvo}]
+        (pasta_cf / "final.json").write_text(json.dumps(final))
+        _, dados = self.importar(pasta_cf)
+        dono = next(a for a in dados["achados"] if a.get("id_cloudflare") == alvo)
+        self.assertEqual(dono["fatos_para_conferir"], ["O gateway cobra este total."])
+        self.assertFalse(any(a["titulo"] == "condição em aberto" for a in dados["achados"]))
+
     def test_sugere_testes_do_modo_c(self):
         _, dados = self.importar(CONTRATO / "amostra")
         testes = {s["teste"] for s in dados["sugestoes_modo_c"]}
@@ -117,6 +130,50 @@ class Ponte(unittest.TestCase):
                        "## Descartados na segunda conferência", "## O que NÃO foi revisado"):
             with self.subTest(trecho=trecho):
                 self.assertIn(trecho, report)
+
+
+class SugestoesDoModoC(unittest.TestCase):
+    """Casos reais da auditoria de ponta a ponta de 2026-12-12."""
+
+    def setUp(self):
+        import importlib.util
+        especificacao = importlib.util.spec_from_file_location("ponte", PONTE)
+        self.ponte = importlib.util.module_from_spec(especificacao)
+        especificacao.loader.exec_module(self.ponte)
+
+    def test_cada_golpe_no_teste_certo(self):
+        casos = {
+            "Single-use coupon can be reused per client-chosen pedido_ref and raced": {"cupom_reuso", "cupom_corrida"},
+            "Cart coupon endpoint accepts invented codes and stacks discounts without limit":
+                {"cupom_repetido", "cupom_falso"},
+            "Coupon is not validated on the server": {"cupom_falso"},
+            "Webhook accepts unsigned requests and marks any order paid": {"webhook_falso"},
+            "Thank-you page grants access from the client-supplied status query parameter": {"pagina_de_obrigado"},
+            "IDOR on /api/pedidos/<id> exposes other users' orders and buyer email": {"idor"},
+            "Reflected XSS in /api/busca search term": {"injecao"},
+            "Checkout trusts client price, unrelated price_id and any numeric quantity": {"preco", "troca_de_produto"},
+        }
+        for titulo, esperado in casos.items():
+            with self.subTest(titulo=titulo):
+                self.assertEqual(set(self.ponte.testes_sugeridos(titulo)), esperado)
+
+    def test_trechos_citados(self):
+        self.assertEqual(self.ponte.trechos("servidor.py:25, 90-91, 183-184 (linhas 5-6 do texto)"),
+                         [("servidor.py", 25, 25), ("servidor.py", 90, 91), ("servidor.py", 183, 184)])
+        self.assertEqual(self.ponte.trechos("a.py:3; b/c.ts:10-12"), [("a.py", 3, 3), ("b/c.ts", 10, 12)])
+
+    def test_juntar_pela_linha_dentro_do_trecho_mas_nao_com_lgpd(self):
+        cloudflare = {"onde": "servidor.py:91", "referencia": "secrets.md"}
+        sessao = {"tipo": "vulnerabilidade", "onde": "servidor.py:25, 90-91, 183-184", "referencia": "iam-authz.md"}
+        lgpd = {"tipo": "conformidade", "onde": "servidor.py:80-100", "referencia": "lgpd.md"}
+        self.assertTrue(self.ponte.mesmo_local_e_manual(sessao, cloudflare))
+        self.assertFalse(self.ponte.mesmo_local_e_manual(lgpd, cloudflare))
+
+    def test_sem_falso_positivo_por_pedaco_de_palavra(self):
+        for titulo in ("Hardcoded secret in servidor.py constant", "Session authentication is one hardcoded cookie",
+                       "Race condition in cache warmup"):
+            with self.subTest(titulo=titulo):
+                self.assertEqual(self.ponte.testes_sugeridos(titulo), [])
 
 
 class Localizador(unittest.TestCase):
