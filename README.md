@@ -3,7 +3,7 @@
 
 # Cybersecurity Hacker
 
-**A Claude Code skill that audits your app's security and LGPD compliance, and proves the checkout holes by attacking your test environment.**
+**A Claude Code skill that audits your app's security and LGPD compliance, and proves the checkout holes by attacking your test environment. It works together with Cloudflare's official security-audit skill, which installs with it and stays up to date.**
 
 [Leia em português (Brasil)](#pt-br)
 
@@ -35,20 +35,36 @@ Relatório: …/auditorias-de-seguranca/meu-app/modo-c/resultado-modo-c.md
 
 ## Install
 
-You need [Claude Code](https://claude.com/claude-code), Python 3 (the scripts use only the standard library, so there is nothing to `pip install`) and git.
+You need [Claude Code](https://claude.com/claude-code) 2.1.275 or later, Python 3 (the scripts use only the standard library, so there is nothing to `pip install`), git, and Node.js 18 or later for the Cloudflare part.
+
+Inside Claude Code, one line installs this skill **and** Cloudflare's security-audit skill, downloaded straight from Cloudflare's repository:
+
+```text
+/plugin install cybersecurity-hacker --marketplace Hackerdomarketing/cybersecurity-hacker
+```
+
+The same in two terminal commands:
+
+```bash
+claude plugin marketplace add Hackerdomarketing/cybersecurity-hacker
+claude plugin install cybersecurity-hacker@hackers-do-marketing
+```
+
+To confirm it worked, run `claude plugin list`: it shows `cybersecurity-hacker@hackers-do-marketing` and `security-audit@hackers-do-marketing`. In a new Claude Code session the two skills are `/cybersecurity-hacker:cybersecurity-hacker` and `/security-audit:security-audit`.
+
+**Turn on automatic updates once**, so every improvement Cloudflare publishes reaches you: in Claude Code type `/plugin`, open **Marketplaces**, choose `hackers-do-marketing` and turn on auto-update. Claude Code checks for new versions a few minutes after a session opens; an audit already running keeps the version it started with. Without auto-update, run `claude plugin update security-audit@hackers-do-marketing` between audits.
+
+<details>
+<summary>Without the plugin store (git clone)</summary>
 
 ```bash
 git clone https://github.com/Hackerdomarketing/cybersecurity-hacker.git ~/.claude/skills/cybersecurity-hacker
+python3 ~/.claude/skills/cybersecurity-hacker/scripts/parceiro-cloudflare.py instalar
 ```
 
-To confirm it worked, open a new Claude Code session and type `/cybersecurity-hacker`. The skill appears in the list. You can also check the files directly:
+The second command copies Cloudflare's skill to `~/.claude/skills/security-audit` the way Cloudflare's README says (`cp -rL`). Run `parceiro-cloudflare.py novidade` to see if there is a newer version and `parceiro-cloudflare.py atualizar` between audits. Without Cloudflare's skill, Mode B still runs with our 6 auditors covering everything.
 
-```bash
-ls ~/.claude/skills/cybersecurity-hacker/SKILL.md
-python3 ~/.claude/skills/cybersecurity-hacker/scripts/testar-ataques.py --modelo | head -3
-```
-
-The second command prints the start of a test sheet (`{ "_leia_me": ...`).
+</details>
 
 > The skill's instructions, manuals and reports are written in Brazilian Portuguese. You can talk to Claude in any language.
 
@@ -62,11 +78,28 @@ Open Claude Code inside your project folder and ask in plain words:
 | You say | Mode | What you get |
 |---|---|---|
 | *"I'm about to build a checkout with coupons and collect CPF. Plan the security."* | **A — Planning** | `SECURITY-DESIGN.md`: the risks, the decisions to make before writing code, and the LGPD legal basis |
-| *"Run a paranoid security review before I deploy."* | **B — Review** | 6 auditors read the code in parallel, an independent checker re-reads every finding to knock out false alarms, and you get `report.md`, sorted by severity, plus `PLANO-IMPLEMENTACAO.md`, a step-by-step plan for whoever does the fixes |
+| *"Run a paranoid security review before I deploy."* | **B — Review** | Cloudflare's skill reads the code in chunks hunting for vulnerabilities while our 6 auditors cover LGPD, operations, infrastructure, money and Brazilian platforms. Every finding gets an independent second check, and you get one `report.md` in plain Portuguese, sorted by severity, plus `PLANO-IMPLEMENTACAO.md`, a step-by-step plan for whoever does the fixes |
 | *"Can someone change the price at checkout? Test it on my staging."* | **C — Real attack** | Proof: which of the 12 attacks got through, with masked evidence, in the audit folder (outside your project) |
 | *"Is any API key of mine exposed?"* | **C — Keys** | List of keys found in the code, in the git history and in the published site, always masked (`sk_live_****p7dc`) |
+| *"Review this change before I merge it."* | **D — Gatekeeper** | Cloudflare's diff review reads the change and says whether it can go in; we explain each blocking finding in plain words. It can also run by itself on every GitHub pull request |
 
 The skill **never fixes anything**. It delivers the diagnosis and the plan, and the fixes happen in a separate session with your approval. One wrong security fix can log every user out or break the payment integration.
+
+## Working with Cloudflare's security-audit skill
+
+Cloudflare published an audit skill that reads code in chunks of about 12 files, double-checks every finding and checks dependencies against the public OSV database. Instead of copying it, this skill **calls it** and adds what only this skill does. The two stay separate: Cloudflare's files are never edited, so each update Cloudflare publishes reaches you through the plugin store.
+
+| Step | Who does it |
+|---|---|
+| Find vulnerabilities by reading the code, with a second check | Cloudflare (unit review) |
+| Dependencies with known vulnerabilities | Cloudflare (only after you say yes: package names and versions go to OSV) |
+| Review each change (Mode D) | Cloudflare (diff review) |
+| Plain-language interview with the owner, threat model the Cloudflare skill reads by itself | This skill (Mode A writes `THREAT-MODEL.md` and `.security-audit/context.md` with Hotmart, Kiwify, Mercado Pago, Pix, coupon and WhatsApp facts) |
+| LGPD, operations, infrastructure, money rules, Brazilian payment platforms | This skill (6 auditors) |
+| Real attacks against the running system and exposed keys | This skill (Mode C) |
+| One report in plain Portuguese + a fix plan for the next AI | This skill |
+
+A finding both skills report becomes one entry with both sources. What Cloudflare leaves open ("depends on the running system") becomes a suggested Mode C test. A contract test runs Cloudflare's own scripts on a fixed example and warns if a new version changes the result format (`parceiro-cloudflare.py conferir-contrato`).
 
 ## What Mode C proves
 
@@ -131,13 +164,14 @@ Full protocol: [`references/testes-ativos.md`](references/testes-ativos.md).
 - **Production needs written permission.** Claude only passes `--autorizo-producao <exact-host>` after you authorize that address in the conversation and after it has explained in plain words what the test will cause: test orders, spent coupons and blocked test users.
 - **Only your own system.** It never attacks third-party sites or the payment platforms themselves, only your integration with them.
 - **Secrets are always masked**, in the terminal and in the reports.
-- **The scripts send nothing anywhere else.** Modes A and B read local files; Mode C talks only to your test server and reads only the public files of your published site. Honest note: the code the agents read goes through the AI model provider of your Claude Code session, as in any conversation.
+- **The scripts send nothing anywhere else.** Modes A and B read local files; Mode C talks only to your test server and reads only the public files of your published site. Two read-only exceptions: `parceiro-cloudflare.py` asks GitHub for Cloudflare's latest version and downloads their public repository when you install without the plugin store. Cloudflare's dependency check sends public package names and versions to OSV only after you say yes. Honest note: the code the agents read goes through the AI model provider of your Claude Code session, as in any conversation.
 
 ## What's inside
 
 ```text
 cybersecurity-hacker/
-├── SKILL.md                      # The three modes, when each one activates, the workflow
+├── .claude-plugin/marketplace.json # Plugin store: installs this skill + Cloudflare's skill
+├── SKILL.md                      # The four modes, the Cloudflare partnership, the workflow
 ├── auditores/                    # The 6 Mode B auditors
 │   ├── auditor-operacao.md       #   observability, disaster recovery, incident response, cloud cost
 │   ├── auditor-seguranca.md      #   secrets, permissions (RBAC/IDOR), WAF, TLS
@@ -161,9 +195,13 @@ cybersecurity-hacker/
 │   ├── dispatcher-agentes.py     # Builds the context package and the 6 auditor prompts
 │   ├── juntar-respostas-dos-auditores.py # Validates answers, merges duplicates, runs the second check
 │   ├── comum_achados.py          # Shared rules (severity, reading agent JSON, "same defect")
-│   └── gerar-plano-implementacao.py # Findings + Mode C result → report.md + plan
+│   ├── gerar-plano-implementacao.py # Findings + Mode C result → report.md + plan
+│   ├── parceiro-cloudflare.py    # Finds Cloudflare's skill, version, Node; contract check; install without the store
+│   ├── importar-resultado-cloudflare.py # Brings Cloudflare's findings into our report
+│   └── gerar-mapa-de-ameacas.py  # Mode A: owner's answers → THREAT-MODEL.md + .security-audit/context.md
 ├── testes/                       # Training shop with every attack planted + automatic tests
-├── assets/                       # Templates for the report, the plan and SECURITY-DESIGN.md
+│   └── contrato-cloudflare/      #   fixed example and a sample made by Cloudflare's own scripts
+├── assets/                       # Templates for the report, the plan, SECURITY-DESIGN.md and the Brazil context
 └── docs/imagens/                 # Images used by this README
 ```
 
@@ -171,8 +209,8 @@ cybersecurity-hacker/
 
 | Where | What |
 |---|---|
-| Your project | `SECURITY-DESIGN.md` (Mode A) |
-| `~/auditorias-de-seguranca/<project>/<date>/` | `report.md` and `PLANO-IMPLEMENTACAO.md` (Mode B, plus "CONFIRMADO POR ATAQUE" when Mode C ran), the context package, the auditor prompts and answers, the second check, and `modo-c/` with the attack results and `chaves.md` |
+| Your project | `SECURITY-DESIGN.md`, `THREAT-MODEL.md` and `.security-audit/context.md` (Mode A; an existing file of yours is never overwritten, a proposal is saved next to it) |
+| `~/auditorias-de-seguranca/<project>/<date>/` | `report.md` and `PLANO-IMPLEMENTACAO.md` (Mode B, in three shelves: proven by attack, vulnerabilities, compliance), the context package, the auditor prompts and answers, the second check, `cloudflare/` with Cloudflare's own report, and `modo-c/` with the attack results and `chaves.md` |
 
 The audit folder stays **outside your project** on purpose: it lists open holes and must not end up in a repository. Nothing is ever written in the skill folder.
 
@@ -182,12 +220,14 @@ The audit folder stays **outside your project** on purpose: it lists open holes 
 - **Stored XSS** (a comment that shows up for other users) is not proven by the automatic test. The manual step is in `references/testes-ativos.md`.
 - **Some manual items are marked "[conferir na fonte oficial]"**: ANPD resolution numbers and deadlines, and the exact webhook signature format of some platforms. The list is in `references/README.md`.
 - **LGPD guidance is technical, not legal advice.**
-- **Mode B** dispatches 6 parallel subagents plus the checkers of the second check, a Claude Code feature.
+- **Mode B** dispatches 6 parallel subagents plus the checkers of the second check, a Claude Code feature. With Cloudflare's skill it also runs one reviewer per chunk of code on the strongest model: Cloudflare measured 50 to 65 agents and 1 to 1.5 hours on 50,000 to 80,000 lines. The skill tells you the estimate and waits for your yes.
 - **Still manual in Mode C:** stored XSS, a refund that does not revoke access, and hosted checkouts (steps in `references/testes-ativos.md`).
 
 ## Author
 
 **Hackers Do Marketing**
+
+The code-review part uses [Cloudflare's security-audit skill](https://github.com/cloudflare/security-audit-skill) (MIT license) as published, through the plugin store. This repository does not copy or change it.
 
 ---
 
@@ -196,7 +236,7 @@ The audit folder stays **outside your project** on purpose: it lists open holes 
 
 # Cybersecurity Hacker
 
-**Skill para Claude Code que audita a segurança e a LGPD do seu sistema e prova os buracos do checkout atacando o seu ambiente de teste.**
+**Skill para Claude Code que audita a segurança e a LGPD do seu sistema e prova os buracos do checkout atacando o seu ambiente de teste. Trabalha junto com a skill oficial de auditoria do Cloudflare, que vem na instalação e se mantém atualizada.**
 
 [Read in English](#english)
 
@@ -228,20 +268,36 @@ Relatório: …/auditorias-de-seguranca/meu-app/modo-c/resultado-modo-c.md
 
 ## Instalação
 
-Você precisa do [Claude Code](https://claude.com/claude-code), do Python 3 (os scripts usam só a biblioteca padrão, então não há nada para instalar com `pip`) e do git.
+Você precisa do [Claude Code](https://claude.com/claude-code) 2.1.275 ou mais novo, do Python 3 (os scripts usam só a biblioteca padrão, então não há nada para instalar com `pip`), do git e do Node.js 18 ou mais novo para a parte do Cloudflare.
+
+Dentro do Claude Code, uma linha instala esta skill **e** a skill de auditoria do Cloudflare, baixada direto do repositório do Cloudflare:
+
+```text
+/plugin install cybersecurity-hacker --marketplace Hackerdomarketing/cybersecurity-hacker
+```
+
+O mesmo em dois comandos no terminal:
+
+```bash
+claude plugin marketplace add Hackerdomarketing/cybersecurity-hacker
+claude plugin install cybersecurity-hacker@hackers-do-marketing
+```
+
+Para confirmar que deu certo, rode `claude plugin list`: aparecem `cybersecurity-hacker@hackers-do-marketing` e `security-audit@hackers-do-marketing`. Numa sessão nova do Claude Code, as duas skills são `/cybersecurity-hacker:cybersecurity-hacker` e `/security-audit:security-audit`.
+
+**Ligue a atualização automática uma vez**, para cada melhoria que o Cloudflare publicar chegar até você: no Claude Code, digite `/plugin`, abra **Marketplaces**, escolha `hackers-do-marketing` e ligue a atualização automática. O Claude Code procura versão nova alguns minutos depois de abrir uma sessão; uma auditoria que já está rodando continua na versão com que começou. Sem a atualização automática, rode `claude plugin update security-audit@hackers-do-marketing` entre uma auditoria e outra.
+
+<details>
+<summary>Sem a loja de plugins (git clone)</summary>
 
 ```bash
 git clone https://github.com/Hackerdomarketing/cybersecurity-hacker.git ~/.claude/skills/cybersecurity-hacker
+python3 ~/.claude/skills/cybersecurity-hacker/scripts/parceiro-cloudflare.py instalar
 ```
 
-Para confirmar que deu certo, abra uma sessão nova do Claude Code e digite `/cybersecurity-hacker`. A skill aparece na lista. Também dá para conferir os arquivos direto:
+O segundo comando copia a skill do Cloudflare para `~/.claude/skills/security-audit` do jeito que o README do Cloudflare manda (`cp -rL`). Rode `parceiro-cloudflare.py novidade` para ver se há versão nova e `parceiro-cloudflare.py atualizar` entre uma auditoria e outra. Sem a skill do Cloudflare, o Modo B continua rodando com os nossos 6 auditores cobrindo tudo.
 
-```bash
-ls ~/.claude/skills/cybersecurity-hacker/SKILL.md
-python3 ~/.claude/skills/cybersecurity-hacker/scripts/testar-ataques.py --modelo | head -3
-```
-
-O segundo comando mostra o começo de uma ficha de teste (`{ "_leia_me": ...`).
+</details>
 
 ## Primeiro uso
 
@@ -253,11 +309,28 @@ Abra o Claude Code dentro da pasta do seu projeto e peça com palavras comuns:
 | Você diz | Modo | O que recebe |
 |---|---|---|
 | *"Vou criar um checkout com cupom e coletar CPF. Planeja a segurança."* | **A — Planejamento** | `SECURITY-DESIGN.md`: os riscos, as decisões para tomar antes de programar e a base legal da LGPD |
-| *"Faz uma revisão paranóica de segurança antes de eu subir pra produção."* | **B — Revisão** | 6 auditores leem o código em paralelo, um verificador independente relê cada achado para derrubar alarme falso, e você recebe o `report.md`, em ordem de gravidade, e o `PLANO-IMPLEMENTACAO.md`, um passo a passo para quem for corrigir |
+| *"Faz uma revisão paranóica de segurança antes de eu subir pra produção."* | **B — Revisão** | A skill do Cloudflare lê o código em pedaços caçando falhas, enquanto os nossos 6 auditores cuidam de LGPD, operação, infraestrutura, dinheiro e plataformas brasileiras. Cada achado passa por uma segunda conferência independente, e você recebe um `report.md` só, em português simples e em ordem de gravidade, e o `PLANO-IMPLEMENTACAO.md`, um passo a passo para quem for corrigir |
 | *"Dá pra mudar o preço no checkout? Testa no meu staging."* | **C — Ataque real** | A prova: quais dos 12 ataques passaram, com a evidência mascarada, na pasta da auditoria (fora do seu projeto) |
 | *"Tem alguma chave de API minha exposta?"* | **C — Chaves** | Lista das chaves achadas no código, no histórico do git e no site publicado, sempre mascaradas (`sk_live_****p7dc`) |
+| *"Revisa essa mudança antes de eu juntar."* | **D — Porteiro** | A revisão de mudança do Cloudflare lê a alteração e diz se ela pode entrar; nós explicamos cada achado que bloqueia em palavras simples. Também pode rodar sozinha em cada pull request do GitHub |
 
 A skill **nunca corrige nada**. Ela entrega o diagnóstico e o plano, e a correção acontece numa sessão separada, com a sua aprovação. Uma correção de segurança malfeita pode deslogar todos os clientes ou quebrar a integração de pagamento.
+
+## Parceria com a skill do Cloudflare
+
+O Cloudflare publicou uma skill de auditoria que lê o código em pedaços de uns 12 arquivos, confere cada achado duas vezes e verifica as dependências na base pública OSV. Em vez de copiar, esta skill **chama a dela** e soma o que só esta faz. As duas ficam separadas: os arquivos do Cloudflare nunca são editados, então cada atualização que o Cloudflare publica chega até você pela loja de plugins.
+
+| Etapa | Quem faz |
+|---|---|
+| Achar falhas lendo o código, com segunda conferência | Cloudflare (revisão por pedaços) |
+| Dependências com falha conhecida | Cloudflare (só depois do seu "sim": nomes e versões dos pacotes vão para a OSV) |
+| Revisar cada mudança (Modo D) | Cloudflare (revisão de mudança) |
+| Entrevista em linguagem simples com o dono e o mapa de ameaças que a skill do Cloudflare lê sozinha | Esta skill (o Modo A grava `THREAT-MODEL.md` e `.security-audit/context.md` com fatos de Hotmart, Kiwify, Mercado Pago, Pix, cupom e WhatsApp) |
+| LGPD, operação, infraestrutura, regras de dinheiro, plataformas de pagamento brasileiras | Esta skill (6 auditores) |
+| Ataques de verdade com o sistema rodando e chaves expostas | Esta skill (Modo C) |
+| Um relatório só, em português simples, + o plano de correção para a próxima IA | Esta skill |
+
+Um achado que as duas skills encontram vira uma entrada só, com as duas fontes. O que o Cloudflare deixa em aberto ("depende do sistema rodando") vira sugestão de teste do Modo C. Um teste de contrato roda os programas do próprio Cloudflare num exemplo fixo e avisa se uma versão nova mudar o formato do resultado (`parceiro-cloudflare.py conferir-contrato`).
 
 ## O que o Modo C prova
 
@@ -322,13 +395,14 @@ Protocolo completo: [`references/testes-ativos.md`](references/testes-ativos.md)
 - **Produção só com autorização escrita.** O Claude só passa `--autorizo-producao <endereço-exato>` depois que você autoriza aquele endereço na conversa, e depois de explicar em palavras simples o que o teste vai causar: pedidos de teste, cupons gastos e usuários de teste bloqueados.
 - **Só o seu sistema.** Nunca ataca site de terceiros nem as próprias plataformas de pagamento, apenas a sua integração com elas.
 - **Segredos sempre mascarados**, no terminal e nos relatórios.
-- **Os scripts não mandam nada para fora.** Os Modos A e B leem arquivos locais; o Modo C conversa só com o seu servidor de teste e lê só os arquivos públicos do seu site publicado. Aviso honesto: o código que os auditores leem passa pelo provedor do modelo de IA da sua sessão do Claude Code, como em qualquer conversa.
+- **Os scripts não mandam nada para fora.** Os Modos A e B leem arquivos locais; o Modo C conversa só com o seu servidor de teste e lê só os arquivos públicos do seu site publicado. Duas exceções, só de leitura: o `parceiro-cloudflare.py` pergunta ao GitHub qual é a versão mais nova do Cloudflare e baixa o repositório público dele quando você instala sem a loja. A verificação de dependências do Cloudflare manda nomes e versões de pacotes públicos para a OSV só depois do seu "sim". Aviso honesto: o código que os auditores leem passa pelo provedor do modelo de IA da sua sessão do Claude Code, como em qualquer conversa.
 
 ## O que vem na skill
 
 ```text
 cybersecurity-hacker/
-├── SKILL.md                      # Os três modos, quando cada um ativa, o fluxo
+├── .claude-plugin/marketplace.json # Loja de plugins: instala esta skill + a do Cloudflare
+├── SKILL.md                      # Os quatro modos, a parceria com o Cloudflare, o fluxo
 ├── auditores/                    # Os 6 auditores do Modo B
 │   ├── auditor-operacao.md       #   observabilidade, recuperação de desastre, incidentes, custo de nuvem
 │   ├── auditor-seguranca.md      #   segredos, permissões (RBAC/IDOR), WAF, TLS
@@ -352,9 +426,13 @@ cybersecurity-hacker/
 │   ├── dispatcher-agentes.py     # Monta o pacote de contexto e os prompts dos 6 auditores
 │   ├── juntar-respostas-dos-auditores.py # Valida as respostas, funde duplicados, faz a segunda conferência
 │   ├── comum_achados.py          # Regras compartilhadas (gravidade, leitura do JSON, "mesmo defeito")
-│   └── gerar-plano-implementacao.py # Achados + resultado do Modo C → report.md + plano
+│   ├── gerar-plano-implementacao.py # Achados + resultado do Modo C → report.md + plano
+│   ├── parceiro-cloudflare.py    # Acha a skill do Cloudflare, versão, Node; teste de contrato; instalação sem a loja
+│   ├── importar-resultado-cloudflare.py # Traz os achados do Cloudflare para o nosso relatório
+│   └── gerar-mapa-de-ameacas.py  # Modo A: respostas do dono → THREAT-MODEL.md + .security-audit/context.md
 ├── testes/                       # Loja de treino com cada golpe plantado + testes automáticos
-├── assets/                       # Modelos do relatório, do plano e do SECURITY-DESIGN.md
+│   └── contrato-cloudflare/      #   exemplo fixo e amostra gerada pelos programas do próprio Cloudflare
+├── assets/                       # Modelos do relatório, do plano, do SECURITY-DESIGN.md e do contexto Brasil
 └── docs/imagens/                 # Imagens usadas por este README
 ```
 
@@ -362,8 +440,8 @@ cybersecurity-hacker/
 
 | Onde | O quê |
 |---|---|
-| Seu projeto | `SECURITY-DESIGN.md` (Modo A) |
-| `~/auditorias-de-seguranca/<projeto>/<data>/` | `report.md` e `PLANO-IMPLEMENTACAO.md` (Modo B, com "CONFIRMADO POR ATAQUE" quando o Modo C rodou), o pacote de contexto, os prompts e respostas dos auditores, a segunda conferência e `modo-c/` com o resultado dos ataques e o `chaves.md` |
+| Seu projeto | `SECURITY-DESIGN.md`, `THREAT-MODEL.md` e `.security-audit/context.md` (Modo A; um arquivo seu que já existe nunca é sobrescrito, a proposta é gravada ao lado) |
+| `~/auditorias-de-seguranca/<projeto>/<data>/` | `report.md` e `PLANO-IMPLEMENTACAO.md` (Modo B, em três prateleiras: provado por ataque, vulnerabilidades, conformidade), o pacote de contexto, os prompts e respostas dos auditores, a segunda conferência, `cloudflare/` com o relatório do próprio Cloudflare e `modo-c/` com o resultado dos ataques e o `chaves.md` |
 
 A pasta da auditoria fica **fora do seu projeto** de propósito: ela lista falhas abertas e não pode acabar num repositório. Nada é gravado na pasta da skill.
 
@@ -373,9 +451,11 @@ A pasta da auditoria fica **fora do seu projeto** de propósito: ela lista falha
 - **XSS armazenado** (um comentário que aparece para outros usuários) não é provado pelo teste automático. O passo manual está em `references/testes-ativos.md`.
 - **Alguns itens dos manuais estão marcados "[conferir na fonte oficial]"**: números e prazos de resoluções da ANPD e o formato exato da assinatura de webhook de algumas plataformas. A lista está em `references/README.md`.
 - **A orientação de LGPD é técnica e não substitui um advogado.**
-- **O Modo B** dispara 6 subagentes em paralelo e os verificadores da segunda conferência, um recurso do Claude Code.
+- **O Modo B** dispara 6 subagentes em paralelo e os verificadores da segunda conferência, um recurso do Claude Code. Com a skill do Cloudflare, roda também um revisor por pedaço de código, no modelo mais forte: o Cloudflare mediu de 50 a 65 agentes e de 1 a 1,5 hora em 50 a 80 mil linhas. A skill mostra a estimativa e espera o seu "sim".
 - **Ainda manual no Modo C:** XSS armazenado, reembolso que não revoga o acesso e checkout hospedado (passos em `references/testes-ativos.md`).
 
 ## Autor
 
 **Hackers Do Marketing**
+
+A parte de revisão do código usa a [skill security-audit do Cloudflare](https://github.com/cloudflare/security-audit-skill) (licença MIT) como ela é publicada, pela loja de plugins. Este repositório não copia nem altera essa skill.

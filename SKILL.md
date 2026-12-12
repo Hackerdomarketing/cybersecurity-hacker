@@ -1,15 +1,15 @@
 ---
 name: cybersecurity-hacker
-description: "Auditoria de cybersecurity e LGPD em 3 modos. A (planejamento): antes de criar feature, API, checkout ou coleta de dados pessoais; LGPD-by-design e 24 regras de AI vibe coding. B (revisão paranóica): 6 auditores em paralelo leem o código em 38 domínios (pagamentos, webhooks, LGPD, OWASP, IaC, LLM) e um verificador independente confere cada achado; gera report.md + PLANO-IMPLEMENTACAO.md. C (ataque real em ambiente de teste): prova preço adulterado no checkout, cupom falso, repetido ou usado em pedidos simultâneos, página de obrigado que libera sem pagar, webhook falso ou repetido, dado de outro cliente (IDOR), script/SQL em campos, login sem limite de tentativas, e acha chave de API exposta no código, no git e no site. Ativar quando: 'cybersecurity-hacker', 'auditoria de segurança', 'revisão paranóica', 'antes de deploy', 'compliance LGPD', 'pentest', 'testa se dá pra mudar o preço', 'testa cupom', 'testa o checkout', 'tem chave de API exposta', 'XSS no login'. Nunca corrige; entrega laudo e plano."
+description: "Auditoria de cybersecurity e LGPD em linguagem leiga, em parceria com a skill oficial de auditoria do Cloudflare (security-audit), que vem junto e se atualiza sozinha. A (planejamento): antes de criar feature, API, checkout ou coleta de dados pessoais; gera o mapa de ameaças que o Cloudflare lê. B (revisão paranóica): revisão por pedaços do Cloudflare + 6 auditores nossos (LGPD, operação, infra, dinheiro, plataformas brasileiras), com segunda conferência; um report.md + PLANO-IMPLEMENTACAO.md. C (ataque real em ambiente de teste): preço adulterado, cupom falso, repetido ou simultâneo, página de obrigado sem pagar, webhook falso ou repetido, IDOR, injeção, login sem limite e chave de API exposta. D (porteiro): revisa cada mudança antes de entrar. Ativar quando: 'cybersecurity-hacker', 'auditoria de segurança', 'revisão paranóica', 'antes de deploy', 'compliance LGPD', 'pentest', 'testa o checkout', 'testa cupom', 'tem chave de API exposta', 'revisa essa mudança'. Nunca corrige; entrega laudo e plano."
 author: Hackers Do Marketing
 created: 2026-05-19
 updated: 2026-12-12
-version: 1.1.0
+version: 2.0.0
 ---
 
-# Cybersecurity Hacker — Auditoria em 3 Modos
+# Cybersecurity Hacker — Auditoria em 4 Modos, em parceria com o Cloudflare
 
-> 38 manuais de domínio com cerca de 730 checks com gravidade definida (contagem de 2026-12-12), em 6 famílias auditáveis em paralelo, com segunda conferência independente, 12 ataques reais no MODO C e conhecimento profundo de LGPD.
+> 38 manuais de domínio com cerca de 730 checks com gravidade definida (contagem de 2026-12-12), em 6 famílias auditáveis em paralelo, com segunda conferência independente, 12 ataques reais no MODO C e conhecimento profundo de LGPD. A leitura do código em busca de falhas é feita junto com a skill oficial do Cloudflare, que fica separada e se atualiza pelo repositório deles.
 
 ## Quando Ativar
 
@@ -42,6 +42,11 @@ Ativar quando o usuário quer **prova**, não suspeita:
 - Antes de lançar ou abrir carrinho de um produto
 - Protocolo completo: `references/testes-ativos.md`
 
+### MODO D — Porteiro de mudanças
+Ativar quando o usuário quer revisar **uma mudança** antes de ela entrar, não o sistema inteiro:
+- "Revisa essa mudança", "olha esse pull request", "posso subir esse commit?", "revisa o que eu mudei hoje"
+- "Quero que toda mudança seja revisada sozinha no GitHub"
+
 ### Quando NÃO ativar
 
 - Bug fix isolado sem mudança arquitetural → use ferramentas específicas
@@ -55,14 +60,48 @@ Ativar quando o usuário quer **prova**, não suspeita:
 
 ## Princípios Invioláveis
 
-1. **Os scripts não mandam nada para fora.** MODOS A e B só leem arquivos locais. O MODO C conversa apenas com o sistema do próprio usuário (de preferência staging/localhost) e com o site publicado dele, só para ler o que já é público. Atenção, para ser honesto com o usuário: o código lido pelos agentes passa pelo provedor do modelo de IA da sessão — o mesmo que já lê os arquivos em qualquer conversa. Nenhum outro serviço recebe código ou achados.
+1. **Os scripts não mandam nada para fora.** MODOS A e B só leem arquivos locais. O MODO C conversa apenas com o sistema do próprio usuário (de preferência staging/localhost) e com o site publicado dele, só para ler o que já é público. Atenção, para ser honesto com o usuário: o código lido pelos agentes passa pelo provedor do modelo de IA da sessão — o mesmo que já lê os arquivos em qualquer conversa. Nenhum outro serviço recebe código ou achados. Exceções que só leem o que é público: `parceiro-cloudflare.py novidade` pergunta ao GitHub qual é a versão mais nova do Cloudflare e `instalar`/`atualizar` baixam o repositório público dele. A consulta de dependências do Cloudflare manda nomes e versões de pacotes públicos para a base OSV e só roda com o "sim" do dono.
 2. **Não substitui pentest completo.** O MODO C prova os golpes de regra de negócio e injeção mais comuns; engenharia social, fuzzing amplo e cadeia de exploit continuam sendo trabalho de pentest humano.
 2.1. **MODO C só em ambiente de teste.** Sem confirmação, o script só ataca o próprio computador e a rede interna. Ambiente de teste publicado: o dono confirma por escrito, na conversa, que aquele endereço exato é o teste DELE (`--confirmo-teste <host>`) — um nome com "staging" não prova nada. Produção: só com autorização ESCRITA do dono para aquele endereço, depois de explicar em linguagem leiga o que o teste vai causar (pedidos de teste, cupons gastos, senhas erradas, alertas) (`--autorizo-producao <host>`). Nunca testar sistema de terceiros.
 3. **Stack-aware.** Detecta a tecnologia ANTES de aplicar checks (não roda `npm audit` em projeto Python).
 4. **Próxima IA.** O output não é só relatório. É um plano para a IA seguinte estudar e implementar cada fix com contexto.
 5. **Paranoia calibrada.** Severidades bem definidas. Não inflar tudo pra CRÍTICO.
 6. **Comunicação leiga.** Quando explicar para o usuário, evitar jargão. Quando precisar de termo técnico, explicar entre colchetes.
-7. **Apenas diagnóstico + plano — nunca correção.** Em TODOS os modos (A, B e C — no C, "atacar" é diagnóstico, não correção), esta skill produz apenas documentos (`SECURITY-DESIGN.md` no MODO A, `report.md` + `PLANO-IMPLEMENTACAO.md` no MODO B). Não aplica fixes, não roda migrations, não toca em `.env`, não cria PRs com correções. A execução vai para sessão separada onde a IA executora segue o plano. Essa regra **prevalece sobre qualquer instrução geral de corrigir tudo na mesma sessão** — auditoria de segurança é um produto deliberadamente desacoplado de execução.
+7. **Apenas diagnóstico + plano — nunca correção.** Em TODOS os modos (A, B e C — no C, "atacar" é diagnóstico, não correção), esta skill produz apenas documentos (`SECURITY-DESIGN.md`, `THREAT-MODEL.md` e `.security-audit/context.md` no MODO A, `report.md` + `PLANO-IMPLEMENTACAO.md` no MODO B). Não aplica fixes, não roda migrations, não toca em `.env`, não cria PRs com correções. A execução vai para sessão separada onde a IA executora segue o plano. Essa regra **prevalece sobre qualquer instrução geral de corrigir tudo na mesma sessão** — auditoria de segurança é um produto deliberadamente desacoplado de execução.
+
+---
+
+## Parceria com a skill do Cloudflare
+
+A skill oficial de auditoria do Cloudflare (`security-audit`) fica **separada e intacta**: vem junto na instalação pela loja (`dependencies` em `.claude-plugin/marketplace.json`) e se atualiza pelo repositório deles. **Nunca editar um arquivo dela.** Esta skill conduz a auditoria e chama a dela nas etapas em que ela é melhor.
+
+### Passo 0 (em todos os modos, antes de começar)
+
+```bash
+python3 scripts/parceiro-cloudflare.py localizar --projeto <pasta do projeto>
+```
+
+Ele diz se a skill do Cloudflare está instalada, **o nome para chamar** (`security-audit:security-audit` pela loja; `security-audit` numa pasta solta), a versão e se o Node.js serve (18 ou mais novo). Saiu 1 (não instalada ou sem Node): avisar o usuário em uma frase e seguir **sem o Cloudflare**, com os 6 auditores cobrindo tudo, como antes. Se avisar "conflito", contar ao usuário que há uma cópia solta além da loja e oferecer apagar a solta (depois de guardar uma cópia). Depois de uma versão nova do Cloudflare, rodar também `conferir-contrato`: se o formato deles mudou, a ponte anexa o relatório deles como está e o aviso vai para o relatório.
+
+### Quem faz o quê
+
+| Etapa | Quem faz | Modo da skill do Cloudflare |
+|---|---|---|
+| Achar falha de segurança lendo o código, em pedaços de ~12 arquivos, com segunda conferência | **Cloudflare** | Unit review (`UNIT-REVIEW.md` dela) |
+| Dependência com falha conhecida (base pública OSV) | **Cloudflare** | Passo de dependências da unit review (só com o "sim" do dono: manda nomes e versões de pacotes públicos para fora) |
+| Rascunho técnico do mapa de ameaças | **Cloudflare** | Threat model draft (`THREAT-MODEL.md` dela) |
+| Revisar uma mudança | **Cloudflare** | Diff review (`DIFF-REVIEW.md` dela) |
+| Entrevista com o dono, em linguagem leiga | **Nossa** | — |
+| LGPD, operação, infraestrutura, dinheiro e plataformas brasileiras | **Nossa** (6 auditores) | — |
+| Ataque real com o sistema rodando (MODO C) e caça de chaves | **Nossa** | — (o Cloudflare só lê código) |
+| Relatório único em português leigo + plano para a próxima IA | **Nossa** | — |
+
+### Regras da parceria
+
+- **Modelo dos revisores do Cloudflare (decisão do dono em 2026-12-12):** o mais forte disponível, porque o Cloudflare mediu que um modelo menor acha a falha conhecida em 32% dos casos, contra 76% do mais forte. Em cada Agent dos revisores e verificadores **dele**, preencher `model` com o modelo da sessão principal se for Opus ou Fable; se a sessão estiver em Sonnet ou Haiku, `opus`. Esforço `high`, como o `DELEGATION.md` dele manda. Os nossos 6 auditores e o nosso verificador seguem o padrão (sem preencher `model`).
+- **Custo antes de começar:** o planejador dele (`unit-review/plan-units.cjs`, não roda agente nenhum) conta os pedaços. Dizer ao dono em linguagem leiga quantos revisores vão rodar e o tempo aproximado (o Cloudflare mediu de 50 a 65 agentes e 1 a 1,5 hora em 50 a 80 mil linhas; projeto pequeno usa poucos) e **esperar o "sim"**.
+- **Versão fixa durante a auditoria:** não atualizar plugins nem recarregar no meio. A loja guarda cada versão numa pasta própria e a sessão aberta fica na dela.
+- **Os arquivos que o Cloudflare lê sozinho:** `THREAT-MODEL.md` e `.security-audit/context.md` na raiz do projeto, gerados pelo MODO A (`gerar-mapa-de-ameacas.py`). São do dono: nunca sobrescrever (o script grava uma proposta ao lado).
 
 ---
 
@@ -86,6 +125,15 @@ Usuário descreve feature/sistema/decisão
    - Armadilhas a evitar
    ↓
 5. Gerar SECURITY-DESIGN.md no projeto — documento de design, não código
+   ↓
+5b. Mapa de ameaças para o Cloudflare (se o Passo 0 achou a skill dele):
+    - pedir a ele o rascunho técnico (modo Threat model draft, só leitura), gravado FORA do projeto:
+      ~/auditorias-de-seguranca/<projeto>/rascunho-threat-model.md
+    - escrever respostas-do-dono.json com o que o dono disse (formato no topo de scripts/gerar-mapa-de-ameacas.py;
+      o que ele não confirmou vai com "confirmado_pelo_dono": false)
+    - python3 scripts/gerar-mapa-de-ameacas.py --respostas respostas-do-dono.json --projeto <pasta> --rascunho <rascunho>
+      → THREAT-MODEL.md + .security-audit/context.md (Hotmart, Pix, cupom... só o que o projeto usa)
+    - mostrar ao dono, em linguagem leiga, as frases marcadas "(assumed)" e pedir que confirme ou corrija
    ↓
 6. ENCERRAR. A skill NÃO implementa a feature, NÃO escreve código de auth, NÃO configura serviço externo. O documento serve para sessão separada onde IA executora (ou humano) lê o design e implementa.
 ```
@@ -111,6 +159,12 @@ Para qualquer feature, sistema ou decisão arquitetural, perguntar internamente:
 11. **Secret zero:** Como o app pega a primeira credencial? Hardcoded? Variável? KMS/Vault?
 12. **Output handling:** Esse sistema chama LLM ou retorna conteúdo gerado? Como sanitiza? Prompt injection considerado?
 
+### Perguntas para o mapa de ameaças (só o dono sabe — sempre fazer, em linguagem leiga)
+
+1. **Desastre:** "O que seria a pior coisa que alguém poderia fazer no seu sistema?" (ex.: levar o curso sem pagar, ver dados de outros alunos) → `desastres`, na ordem de preocupação dele.
+2. **Não reportar:** "Tem algum aviso de segurança que você já recebeu e decidiu não mexer? Por quê?" → `nao_reportar`, com o motivo e a data.
+3. **Prova:** "Para você agir, o que precisa ver? Um passo a passo, um teste que falha?" → `prova_exigida`.
+
 ### Decisões obrigatórias antes de codificar
 
 Documentar no projeto (em `SECURITY-DESIGN.md` ou ADR):
@@ -130,12 +184,20 @@ Documentar no projeto (em `SECURITY-DESIGN.md` ou ADR):
 ```
 Usuário pede revisão paranóica de segurança
    ↓
+0. Passo 0 (parceiro-cloudflare.py localizar). Com o Cloudflare: contar ao dono o custo (planejador dele) e esperar o "sim".
+   ↓
 1. Montar os 6 prompts (pasta da auditoria FORA do projeto: ~/auditorias-de-seguranca/<projeto>/<data>/):
-   python3 scripts/dispatcher-agentes.py <projeto> [--foco X] [--arquitetura-arquivo resumo.md]
+   python3 scripts/dispatcher-agentes.py <projeto> [--com-cloudflare] [--foco X] [--arquitetura-arquivo resumo.md]
+   (--com-cloudflare tira dos nossos o que o Cloudflare caça: falha genérica de código, autorização rota a rota, CVE)
    ↓
 2. Se arquitetura_resumo ficou "PREENCHER": ler README/código, escrever o resumo e rodar de novo com --arquitetura-arquivo
    ↓
-3. Disparar os 6 auditores em paralelo (UMA mensagem, 6 Agent calls, cada um com o texto do seu prompt)
+3. Disparar os 6 auditores em paralelo (UMA mensagem, 6 Agent calls, em segundo plano, cada um com o texto do seu prompt)
+   ↓
+3b. COM O CLOUDFLARE, enquanto os 6 trabalham: chamar a skill dele (nome do Passo 0) e conduzir a unit review
+    seguindo o UNIT-REVIEW.md dela, com OUT=<pasta>/cloudflare e os revisores no modelo mais forte (Regras da
+    parceria). Ela lê sozinha o THREAT-MODEL.md e o .security-audit/context.md do projeto. Terminar com o
+    FINAL-REPORT.md dela (o final-report.cjs lista as etapas que não rodaram).
    ↓
 4. Salvar a resposta final de cada auditor, SEM EDITAR, em <pasta>/respostas/auditor-<nome>.md
    ↓
@@ -148,9 +210,14 @@ Usuário pede revisão paranóica de segurança
    ↓
 7. python3 scripts/juntar-respostas-dos-auditores.py conferir --pasta <pasta>
    ↓
+7b. COM O CLOUDFLARE: python3 scripts/importar-resultado-cloudflare.py --cloudflare <pasta>/cloudflare --pasta <pasta>
+    (traz os achados dele já conferidos, junta com os nossos iguais, lista as etapas dele que não rodaram e
+    sugere testes do MODO C). Depois, traduzir para português leigo os campos titulo, encontrado, impacto e fix
+    dos achados com "origem": "cloudflare" no achados.json, sem mudar id, onde, severidade nem conferencia.
+   ↓
 8. python3 scripts/gerar-plano-implementacao.py <pasta>/achados.json --saida <pasta> --resumo "<3-5 linhas leigas>"
    → report.md + PLANO-IMPLEMENTACAO.md (refutados saem da lista; "não revisado" aparece; nada some)
-   (oferecer o MODO C para os achados com confirmar_no_modo_c)
+   (oferecer o MODO C para os achados com confirmar_no_modo_c e para as sugestões do Cloudflare)
    ↓
 9. Apresentar resumo executivo ao usuário em linguagem clara. ENCERRAR.
 ```
@@ -207,7 +274,7 @@ Fonte única: `auditores/regras-comuns-dos-auditores.md` (o dispatcher cola no f
 ### Síntese final (depois da conferência)
 
 `gerar-plano-implementacao.py` grava, **na pasta da auditoria (fora do projeto)**:
-1. `report.md` — formato em `assets/template-report.md`: resumo executivo, contagem por gravidade, confirmado por ataque, achados por gravidade com prazo, validação humana, não foi possível testar, peças de ataque, descartados na conferência, o que NÃO foi revisado, o que está bem, não aplicável e plano de ação.
+1. `report.md` — formato em `assets/template-report.md`: resumo executivo, contagem por gravidade e **três prateleiras** (1. provado por ataque, 2. vulnerabilidades, 3. conformidade e boas práticas), sugestões para o MODO C, não foi possível testar, peças de ataque, descartados na conferência, o que NÃO foi revisado (inclusive as etapas do Cloudflare que não rodaram), o que está bem, não aplicável e plano de ação. Achado do Cloudflare leva a marca `[Cloudflare]`; achado que os dois encontraram vira um só, com as duas fontes.
 2. `PLANO-IMPLEMENTACAO.md` — formato em `assets/template-plano-implementacao.md`: para a IA executora, item por item, com onde, o que está errado, por que importa, manual a estudar, padrão correto, plano de fix, teste que prova a correção e rollback.
 
 Se o dono quiser os arquivos dentro do projeto, copiar e conferir que a pasta está no `.gitignore`: o relatório lista falhas abertas.
@@ -225,7 +292,8 @@ Se o dono quiser os arquivos dentro do projeto, copiar e conferir que a pasta es
     só produção: explicar o que o teste causa e pedir autorização escrita para o endereço exato → --autorizo-producao <host>)
    ↓
 2. Achar os caminhos reais (checkout, cupom, login, formulários, página de obrigado, webhook, rotas com ID) lendo o código
-   ou observando as requisições no navegador (ferramentas de desenvolvedor do navegador ou Playwright → aba de rede)
+   ou observando as requisições no navegador (ferramentas de desenvolvedor do navegador ou Playwright → aba de rede).
+   Depois de um MODO B com o Cloudflare, começar pelas "sugestoes_modo_c" do achados.json (teste + arquivo:linha)
    ↓
 3. python3 scripts/testar-ataques.py --modelo > ficha-de-teste.json   → preencher com os caminhos reais
    (cookie de teste NÃO fica na ficha: "Cookie": "env:COOKIE_DE_TESTE")
@@ -271,6 +339,21 @@ MODO B primeiro (acha onde olhar) → MODO C nos itens de dinheiro, login e chav
 
 ---
 
+## MODO D — Porteiro de mudanças
+
+O porteiro é o modo **Diff review** da skill do Cloudflare (`DIFF-REVIEW.md` dela). Esta skill só explica e acompanha em linguagem leiga.
+
+**Na conversa ("revisa essa mudança"):** Passo 0; chamar a skill do Cloudflare pedindo a revisão da mudança (diff, ramo ou pull request), com OUT numa pasta nova fora do projeto. Ela mesma faz o pacote, a revisão e o "portão" (`gate.cjs`). Traduzir o resultado: saída 0 = pode entrar; 1 = tem achado que bloqueia (explicar cada um); 2 = **a revisão não rodou** (nunca dizer "sem problemas"); 4 = a mudança era grande demais e só parte foi revisada. Se a mudança mexe em preço, cupom, login, webhook ou dados de outro cliente, oferecer o MODO C.
+
+**No GitHub (toda mudança revisada sozinha):** guiar o dono passo a passo, sem fazer por ele:
+1. Copiar o exemplo oficial `diff-review/examples/github-actions.yml` da skill do Cloudflare para `.github/workflows/security-diff-review.yml` do projeto.
+2. `SKILL_REPO: cloudflare/security-audit-skill` e `SKILL_REF` com o envio mais novo (`parceiro-cloudflare.py novidade` mostra; atualizar o número quando sair versão nova).
+3. `REVIEW_AGENT`: o comando de um agente sem ferramenta de escrita nem rede (a função `run_session` do `bench/runner.py` do repositório deles monta um para o Claude Code). A chave do modelo vai como segredo do repositório, nunca no arquivo.
+4. **Primeira semana com `FAIL_ON: never`** (só comenta, não barra), enquanto o mapa de ameaças ainda tem frases "(assumed)". Depois, `FAIL_ON: high`.
+5. Avisar o custo: cada pull request gasta uma sessão de modelo.
+
+---
+
 ## Recursos Incluídos
 
 ### Sub-agentes (`auditores/`)
@@ -313,10 +396,13 @@ MODO B primeiro (acha onde olhar) → MODO C nos itens de dinheiro, login e chav
 | `comum_achados.py` | Regras compartilhadas (gravidade, leitura do JSON dos agentes, "mesmo defeito") |
 | `testar-ataques.py` | MODO C: 12 ataques, com pedido de controle, trava de ambiente, ensaio (`--simular`) e relatório. Só biblioteca padrão do Python |
 | `procurar-chaves-expostas.py` | MODO C: chaves no código, no histórico do git e no site publicado; sempre mascaradas. Só leitura |
+| `parceiro-cloudflare.py` | Passo 0: acha a skill do Cloudflare (loja ou pasta solta), versão, Node, conflito · `novidade` · `conferir-contrato` (roda os programas dele num exemplo fixo e passa pela nossa ponte) · `instalar`/`atualizar` (plano B por cópia, como o README deles manda). Nunca edita a skill deles |
+| `importar-resultado-cloudflare.py` | Ponte: `final.json`/`findings.json` do Cloudflare → `achados.json`, vereditos traduzidos, junção com os nossos, etapas que não rodaram e sugestões para o MODO C; formato desconhecido não quebra (anexa o relatório deles) |
+| `gerar-mapa-de-ameacas.py` | MODO A: respostas do dono + rascunho técnico do Cloudflare → `THREAT-MODEL.md` (formato oficial v1) e `.security-audit/context.md`, sem sobrescrever o do dono |
 
 ### Testes (`testes/`)
 
-`testes/loja-de-treino.py` é uma loja com cada golpe plantado e um gêmeo consertado. `python3 -m unittest discover -s testes -p 'testar_*.py'` (na pasta da skill) prova que os scripts dizem VULNERÁVEL na loja com falha, PROTEGIDO na consertada e NÃO FOI POSSÍVEL TESTAR com ela desligada. Rodar depois de qualquer mudança nos scripts.
+`testes/loja-de-treino.py` é uma loja com cada golpe plantado e um gêmeo consertado. `python3 -m unittest discover -s testes -p 'testar_*.py'` (na pasta da skill) prova que os scripts dizem VULNERÁVEL na loja com falha, PROTEGIDO na consertada e NÃO FOI POSSÍVEL TESTAR com ela desligada. `testes/contrato-cloudflare/` guarda o exemplo fixo e uma amostra gerada pelos programas do Cloudflare: os testes da ponte usam a amostra, e o teste ao vivo roda os programas da versão instalada. Rodar depois de qualquer mudança nos scripts.
 
 ### Assets (`assets/`)
 
@@ -325,6 +411,7 @@ MODO B primeiro (acha onde olhar) → MODO C nos itens de dinheiro, login e chav
 | `template-report.md` | Formato do report.md (o que o gerador produz) |
 | `template-plano-implementacao.md` | Skeleton do PLANO-IMPLEMENTACAO.md |
 | `template-security-design.md` | Skeleton do SECURITY-DESIGN.md (MODO A) |
+| `contexto-brasil-para-cloudflare.md` | Temas Hotmart, Kiwify, Eduzz, Mercado Pago, Asaas, Pagar.me, Pix, preço e cupom, WhatsApp e LGPD, no formato de contexto do Cloudflare (linha `Signals:`); fonte: `webhooks.md` e `pagamentos.md` |
 
 ---
 
@@ -367,6 +454,9 @@ Regra: termo técnico + explicação entre colchetes + analogia do mundo real.
 | Não distinguir Authn de Authz | Confusão semântica | Authn (quem é) ≠ Authz (o que pode) |
 | Esconder o que NÃO foi verificado | Falsa sensação de segurança | Listar domínios não-aplicáveis explicitamente |
 | Apresentar tudo em jargão pro usuário | Usuário não entende, não age | Termo + colchetes + analogia |
+| Editar, copiar para dentro desta skill ou "consertar" um arquivo da skill do Cloudflare | Perde as atualizações deles e mistura versões | Usar só as entradas oficiais dela (mapa de ameaças, contexto, pasta OUT) |
+| Atualizar a skill do Cloudflare no meio de uma auditoria | Mistura regras de duas versões | Atualizar só entre auditorias |
+| Rodar os revisores do Cloudflare num modelo pequeno | Acha a falha em 32% dos casos, contra 76% | Modelo mais forte, esforço high (Regras da parceria) |
 
 ---
 
@@ -377,3 +467,4 @@ Regra: termo técnico + explicação entre colchetes + analogia do mundo real.
 - **Frameworks:** OWASP Top 10 / API Top 10 / LLM Top 10, AWS Well-Architected, Google SRE Book, NIST SSDF, CIS Benchmarks, Mozilla TLS Recommendations.
 - **Autor:** Hackers Do Marketing. Criada em Maio 2026; MODO C, 37 manuais de referência e scripts adicionados em Dezembro 2026. Em 12/12/2026: segunda conferência independente, 12 testes no MODO C com pedido de controle, loja de treino com testes automáticos e correções de conteúdo conferidas em fonte oficial.
 - **MODO C — fontes:** OWASP WSTG 4.10 (Business Logic), OWASP API Security Top 10 2023, PortSwigger Web Security Academy (race conditions, XSS, SQLi).
+- **Parceria:** skill `security-audit` do Cloudflare (https://github.com/cloudflare/security-audit-skill, licença MIT), usada como está, sem cópia nem alteração; a loja aponta para o repositório deles. Em 12/12/2026: Passo 0, ponte do resultado, mapa de ameaças, contexto Brasil, MODO D e teste de contrato.

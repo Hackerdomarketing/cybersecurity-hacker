@@ -1,0 +1,19 @@
+{
+  "name": "hackers-do-marketing",
+  "owner": { "name": "Hackerdomarketing" },
+  "description": "Skills de segurança da Hackers Do Marketing. Instalar a cybersecurity-hacker traz junto a skill oficial de auditoria do Cloudflare, direto do repositório deles.",
+  "plugins": [
+    {
+      "name": "cybersecurity-hacker",
+      "source": "./",
+      "description": "Auditoria de cybersecurity e LGPD em linguagem leiga, com ataque real no checkout, em parceria com a skill de auditoria do Cloudflare",
+      "skills": ["./"],
+      "dependencies": ["security-audit"]
+    },
+    {
+      "name": "security-audit",
+      "source": { "source": "github", "repo": "cloudflare/security-audit-skill" },
+      "description": "Skill oficial de auditoria de segurança do Cloudflare, sempre a versão mais nova do repositório deles (licença MIT)"
+    }
+  ]
+}
