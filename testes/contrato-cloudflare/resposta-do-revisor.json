@@ -1,0 +1,55 @@
+{
+  "findings": [
+    {
+      "title": "Checkout trusts the price sent by the browser",
+      "severity": "critical",
+      "confidence": "high",
+      "category": "price-tampering",
+      "cwe": "CWE-602",
+      "file": "loja-minima.py",
+      "line": 16,
+      "attacker": "any visitor, who controls the JSON body of the checkout",
+      "path": "body.preco -> checkout() loja-minima.py:16",
+      "missing_control": "the server uses the price in the body instead of CATALOGO",
+      "impact": "buy any product for any price",
+      "fix": "ignore body.preco and read the price from CATALOGO",
+      "sources": []
+    },
+    {
+      "title": "Payment webhook accepted without a signature in vulnerable mode",
+      "severity": "high",
+      "confidence": "medium",
+      "category": "missing-authentication",
+      "cwe": "CWE-345",
+      "file": "loja-minima.py",
+      "line": 25,
+      "attacker": "anyone who can POST to the webhook",
+      "path": "webhook() loja-minima.py:20 -> status pago loja-minima.py:25",
+      "missing_control": "the HMAC check at loja-minima.py:21 runs only in the fixed mode",
+      "impact": "mark an unpaid order as paid",
+      "fix": "always verify X-Assinatura before any state change",
+      "holds_if": "the vulnerable mode is the one deployed",
+      "sources": []
+    },
+    {
+      "title": "Log message suppressed",
+      "severity": "low",
+      "confidence": "low",
+      "category": "logging",
+      "cwe": "CWE-778",
+      "file": "loja-minima.py",
+      "line": 10,
+      "attacker": "an attacker who wants to hide requests",
+      "path": "registrar() loja-minima.py:10 returns without writing",
+      "missing_control": "requests are not logged",
+      "impact": "attacks leave no trace",
+      "fix": "log each request",
+      "sources": []
+    }
+  ],
+  "leads": [],
+  "open": [
+    {"file": "loja-minima.py", "line": 30, "claim": "any logged-in user can read another user's order", "decides": "whether the caller checks that the order belongs to the user", "look": "the route that calls ver_pedido"}
+  ],
+  "notes": "Assumed attacker: an anonymous visitor of the shop."
+}

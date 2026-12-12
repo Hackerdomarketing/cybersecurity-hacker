@@ -138,7 +138,7 @@ Full protocol: [`references/testes-ativos.md`](references/testes-ativos.md).
 ```text
 cybersecurity-hacker/
 ├── SKILL.md                      # The three modes, when each one activates, the workflow
-├── agents/                       # The 6 Mode B auditors
+├── auditores/                    # The 6 Mode B auditors
 │   ├── auditor-operacao.md       #   observability, disaster recovery, incident response, cloud cost
 │   ├── auditor-seguranca.md      #   secrets, permissions (RBAC/IDOR), WAF, TLS
 │   ├── auditor-dados.md          #   OWASP code, dependencies, webhooks, queues, migrations, backups
@@ -329,7 +329,7 @@ Protocolo completo: [`references/testes-ativos.md`](references/testes-ativos.md)
 ```text
 cybersecurity-hacker/
 ├── SKILL.md                      # Os três modos, quando cada um ativa, o fluxo
-├── agents/                       # Os 6 auditores do Modo B
+├── auditores/                    # Os 6 auditores do Modo B
 │   ├── auditor-operacao.md       #   observabilidade, recuperação de desastre, incidentes, custo de nuvem
 │   ├── auditor-seguranca.md      #   segredos, permissões (RBAC/IDOR), WAF, TLS
 │   ├── auditor-dados.md          #   código (OWASP), dependências, webhooks, filas, migrations, backups

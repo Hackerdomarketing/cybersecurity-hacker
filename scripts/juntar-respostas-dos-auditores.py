@@ -103,7 +103,7 @@ def juntar(pasta):
 
 
 def preparar_conferencia(pasta, dados):
-    instrucoes = (SKILL / "agents" / "verificador-de-achados.md").read_text()
+    instrucoes = (SKILL / "auditores" / "verificador-de-achados.md").read_text()
     conferiveis = [a for a in dados["achados"] if a["severidade"] != "VALIDAÇÃO HUMANA"]
     destino = pasta / "conferencia" / "prompts"
     destino.mkdir(parents=True, exist_ok=True)

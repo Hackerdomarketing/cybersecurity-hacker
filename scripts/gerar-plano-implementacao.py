@@ -126,6 +126,8 @@ def marca(a):
         rotulos.append("**CONFIRMADO MÚLTIPLO**")
     if a.get("confirmado_por_ataque"):
         rotulos.append("**CONFIRMADO POR ATAQUE**")
+    if any("Cloudflare" in x for x in a.get("agentes", [])):
+        rotulos.append("[Cloudflare]")
     if a.get("conferencia") == "confirmado":
         rotulos.append("conferido ✓")
     elif a.get("conferencia") == "incerto":
@@ -185,15 +187,32 @@ def gerar_report(dados, principais, descartados, pecas, nao_testados):
          "| " + " | ".join(str(contagem[x]) for x in ORDEM) + " |\n"]
     atacados = [a for a in principais if a.get("confirmado_por_ataque")]
     if "C" in modos:
-        s.append("## Confirmado por ataque (MODO C)\n")
+        s.append("## Prateleira 1 — Provado por ataque (MODO C)\n")
+        s.append("O golpe foi feito de verdade no ambiente de teste e funcionou. É a prova mais forte do relatório.\n")
         s += [f"- **{a['titulo']}** ({a['severidade']}) — {a.get('impacto', '')} Onde: {a.get('onde')}" for a in atacados] \
             or ["- Nenhum golpe funcionou nos testes que puderam ser feitos."]
         s.append("")
+    vulnerabilidades = [a for a in principais if a.get("tipo") not in ("conformidade", "boa_pratica")]
+    conformidade = [a for a in principais if a.get("tipo") in ("conformidade", "boa_pratica")]
+    s.append("## Prateleira 2 — Vulnerabilidades (falhas que alguém pode explorar)\n")
     for sev in ORDEM:
-        grupo = [a for a in principais if a["severidade"] == sev]
-        s.append(f"## {TITULO_DA_SECAO[sev]} ({PRAZO[sev]}) — {len(grupo)}\n")
+        grupo = [a for a in vulnerabilidades if a["severidade"] == sev]
+        s.append(f"### {TITULO_DA_SECAO[sev]} ({PRAZO[sev]}) — {len(grupo)}\n")
         s += [linha_do_achado(a) for a in grupo] or ["- Nenhum."]
         s.append("")
+    s.append("## Prateleira 3 — Conformidade e boas práticas (LGPD, operação, regras do setor)\n")
+    if not conformidade:
+        s += ["- Nenhum.", ""]
+    for sev in ORDEM:
+        grupo = [a for a in conformidade if a["severidade"] == sev]
+        if grupo:
+            s.append(f"### {TITULO_DA_SECAO[sev]} ({PRAZO[sev]}) — {len(grupo)}\n")
+            s += [linha_do_achado(a) for a in grupo] + [""]
+    sugestoes = dados.get("sugestoes_modo_c") or []
+    if sugestoes:
+        s.append("## Sugestões para provar com o MODO C\n")
+        s.append("A leitura do código aponta estes golpes. O MODO C prova se funcionam com o sistema rodando:\n")
+        s += [f"- `{x['teste']}` — {x['titulo']} ({x.get('onde')})" for x in sugestoes] + [""]
     if nao_testados:
         s.append("## Não foi possível testar\n")
         s.append("Estes testes do MODO C NÃO provam que o sistema está protegido. Resolva o motivo e rode de novo:\n")

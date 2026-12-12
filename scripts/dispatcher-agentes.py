@@ -85,9 +85,9 @@ def main():
     (saida / "respostas").mkdir(exist_ok=True)
     texto_pacote = json.dumps(pacote, ensure_ascii=False, indent=2)
     (saida / "pacote-de-contexto.json").write_text(texto_pacote)
-    regras = (SKILL / "agents" / "regras-comuns-dos-auditores.md").read_text()
+    regras = (SKILL / "auditores" / "regras-comuns-dos-auditores.md").read_text()
     for nome in AUDITORES:
-        modelo = (SKILL / "agents" / f"auditor-{nome}.md").read_text()
+        modelo = (SKILL / "auditores" / f"auditor-{nome}.md").read_text()
         if "{{PACOTE_CONTEXTO}}" in modelo:
             prompt = modelo.replace("{{PACOTE_CONTEXTO}}", texto_pacote)
         else:

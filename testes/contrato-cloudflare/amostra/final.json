@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "commit": "4f98fd57cdea74cb91501a0abf93422c8fc36d90",
+  "model": null,
+  "skill_version": "c3fabeac6af8",
+  "steps": {
+    "unit": {
+      "total": 1,
+      "reviewed": 1,
+      "carried": 0,
+      "failed": 0
+    },
+    "second_check": true,
+    "passes": [],
+    "dependency_check": false,
+    "not_run": [
+      "cross-unit pass, round 2",
+      "lifecycle pass",
+      "entry-point pass",
+      "variant search",
+      "history lens",
+      "dependency reachability",
+      "dependency parsers",
+      "dependency check"
+    ],
+    "nothing_to_do": []
+  },
+  "lenses": {
+    "companions": {
+      "units": 0,
+      "of": 1
+    },
+    "history": null,
+    "invariants": null
+  },
+  "scope": {
+    "paths": [],
+    "out_of_scope": 0
+  },
+  "location_check": {
+    "ok": 1,
+    "soft": 0,
+    "dependency": 0,
+    "bad": 0
+  },
+  "findings": [
+    {
+      "id": "F-79701e7ab0",
+      "step": "unit review",
+      "severity": "critical",
+      "confidence": "high",
+      "title": "Checkout trusts the price sent by the browser",
+      "file": "loja-minima.py",
+      "line": 16,
+      "category": "price-tampering",
+      "attacker": "any visitor, who controls the JSON body of the checkout",
+      "path": "body.preco -> checkout() loja-minima.py:16",
+      "missing_control": "the server uses the price in the body instead of CATALOGO",
+      "impact": "buy any product for any price",
+      "fix": "ignore body.preco and read the price from CATALOGO",
+      "check": {
+        "verdict": "confirmed",
+        "severity": "critical",
+        "reason": "checkout() reads body.preco and never consults CATALOGO when the field is present",
+        "evidence": "loja-minima.py:16",
+        "input_controller": "any visitor; untrusted",
+        "before": "can buy at the catalog price",
+        "gain": "buys any product for any price",
+        "preconditions": "none",
+        "blast_radius": "own"
+      },
+      "tracked": null,
+      "holds_if": null,
+      "also": [],
+      "location_check": {
+        "status": "ok",
+        "problems": []
+      }
+    }
+  ],
+  "primitives": [
+    {
+      "id": "F-6c9686d54e",
+      "step": "unit review",
+      "title": "Payment webhook accepted without a signature in vulnerable mode",
+      "file": "loja-minima.py",
+      "line": 25,
+      "severity": "high",
+      "would_need": "the id of a pending order",
+      "would_give": "a paid product without paying",
+      "reason": "the signature check runs only in fixed mode; an attacker still needs a pending order id"
+    }
+  ],
+  "open": [],
+  "refuted": [
+    {
+      "id": "F-265cead0ab",
+      "step": "unit review",
+      "title": "Log message suppressed",
+      "file": "loja-minima.py",
+      "line": 10,
+      "verdict": "not-security",
+      "reason": "a silent test helper is not a security control",
+      "evidence": "loja-minima.py:10"
+    }
+  ],
+  "gaps": [
+    "The cross-unit pass did not run."
+  ],
+  "sources": {
+    "unit": "report/findings.json",
+    "passes": []
+  }
+}

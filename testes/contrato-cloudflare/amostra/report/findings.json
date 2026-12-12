@@ -1,0 +1,171 @@
+{
+ "version": 1,
+ "health": {
+  "model": null,
+  "effort": null,
+  "skill_version": "c3fabeac6af8",
+  "plan_skill_version": "c3fabeac6af8",
+  "version_mismatch": false,
+  "refusals": 0,
+  "thin_units": 0,
+  "thin": false,
+  "second_check": true
+ },
+ "commit": "4f98fd57cdea74cb91501a0abf93422c8fc36d90",
+ "scope": [],
+ "threat_model": null,
+ "summary": {
+  "findings": 1,
+  "by_severity": {
+   "low": 0,
+   "medium": 0,
+   "high": 0,
+   "critical": 1
+  },
+  "tracked": 0,
+  "carried": 0,
+  "seen_again": 0,
+  "not_seen_again": 0,
+  "rejected": 0,
+  "leads": 0,
+  "leads_answered": 0,
+  "open": 1,
+  "units": {
+   "total": 1,
+   "reviewed": 1,
+   "carried": 0,
+   "failed": 0
+  },
+  "second_check": {
+   "severity": "low",
+   "checked": 3,
+   "confirmed": 1,
+   "primitive": 1,
+   "refuted": 0,
+   "not-security": 1,
+   "unclear": 0,
+   "missing": 0,
+   "outputs_missing": []
+  },
+  "primitives": 1,
+  "dismissed": 1
+ },
+ "units": {
+  "total": 1,
+  "reviewed": [
+   "u001"
+  ],
+  "carried": [],
+  "failed": []
+ },
+ "findings": [
+  {
+   "title": "Checkout trusts the price sent by the browser",
+   "category": "price-tampering",
+   "attacker": "any visitor, who controls the JSON body of the checkout",
+   "path": "body.preco -> checkout() loja-minima.py:16",
+   "missing_control": "the server uses the price in the body instead of CATALOGO",
+   "impact": "buy any product for any price",
+   "fix": "ignore body.preco and read the price from CATALOGO",
+   "severity": "critical",
+   "confidence": "high",
+   "file": "loja-minima.py",
+   "line": 16,
+   "cwe": "CWE-602",
+   "unit": "u001",
+   "location": "ok",
+   "id": "F-79701e7ab0",
+   "first_seen": "4f98fd57cdea74cb91501a0abf93422c8fc36d90",
+   "check": {
+    "verdict": "confirmed",
+    "severity": "critical",
+    "reason": "checkout() reads body.preco and never consults CATALOGO when the field is present",
+    "evidence": "loja-minima.py:16",
+    "input_controller": "any visitor; untrusted",
+    "before": "can buy at the catalog price",
+    "gain": "buys any product for any price",
+    "preconditions": "none",
+    "blast_radius": "own"
+   }
+  },
+  {
+   "title": "Payment webhook accepted without a signature in vulnerable mode",
+   "category": "missing-authentication",
+   "attacker": "anyone who can POST to the webhook",
+   "path": "webhook() loja-minima.py:20 -> status pago loja-minima.py:25",
+   "missing_control": "the HMAC check at loja-minima.py:21 runs only in the fixed mode",
+   "impact": "mark an unpaid order as paid",
+   "fix": "always verify X-Assinatura before any state change",
+   "severity": "high",
+   "confidence": "medium",
+   "file": "loja-minima.py",
+   "line": 25,
+   "cwe": "CWE-345",
+   "holds_if": "the vulnerable mode is the one deployed",
+   "unit": "u001",
+   "location": "ok",
+   "id": "F-6c9686d54e",
+   "first_seen": "4f98fd57cdea74cb91501a0abf93422c8fc36d90",
+   "check": {
+    "verdict": "primitive",
+    "severity": "high",
+    "reason": "the signature check runs only in fixed mode; an attacker still needs a pending order id",
+    "evidence": "loja-minima.py:21",
+    "input_controller": "anyone on the internet",
+    "before": "nothing",
+    "gain": "marks orders as paid",
+    "preconditions": "vulnerable mode deployed",
+    "would_need": "the id of a pending order",
+    "would_give": "a paid product without paying",
+    "blast_radius": "other-users"
+   }
+  },
+  {
+   "title": "Log message suppressed",
+   "category": "logging",
+   "attacker": "an attacker who wants to hide requests",
+   "path": "registrar() loja-minima.py:10 returns without writing",
+   "missing_control": "requests are not logged",
+   "impact": "attacks leave no trace",
+   "fix": "log each request",
+   "severity": "low",
+   "confidence": "low",
+   "file": "loja-minima.py",
+   "line": 10,
+   "cwe": "CWE-778",
+   "unit": "u001",
+   "location": "ok",
+   "id": "F-265cead0ab",
+   "first_seen": "4f98fd57cdea74cb91501a0abf93422c8fc36d90",
+   "check": {
+    "verdict": "not-security",
+    "severity": "low",
+    "reason": "a silent test helper is not a security control",
+    "evidence": "loja-minima.py:10",
+    "input_controller": "nobody",
+    "before": "n/a",
+    "gain": "nothing",
+    "preconditions": "none",
+    "blast_radius": "none"
+   }
+  }
+ ],
+ "not_seen_again": [],
+ "leads": [],
+ "open": [
+  {
+   "file": "loja-minima.py",
+   "line": 30,
+   "claim": "any logged-in user can read another user's order",
+   "decides": "whether the caller checks that the order belongs to the user",
+   "look": "the route that calls ver_pedido",
+   "from": "u001"
+  }
+ ],
+ "notes": [
+  {
+   "unit": "u001",
+   "text": "Assumed attacker: an anonymous visitor of the shop."
+  }
+ ]
+}

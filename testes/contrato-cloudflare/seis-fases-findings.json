@@ -1,0 +1,115 @@
+[
+  {
+    "verdict": "confirmed",
+    "fingerprint": "loja-minima.py:checkout:price-from-body",
+    "title": "Checkout trusts the price sent by the browser",
+    "description": "The checkout total comes from the request body when the field preco is present.",
+    "root_cause": "checkout() uses corpo['preco'] instead of looking up CATALOGO.",
+    "intended_behavior": "The server derives the price from CATALOGO.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "loja-minima.py",
+        "line": 14,
+        "scope": "checkout",
+        "description": "receives the request body"
+      },
+      {
+        "kind": "sink",
+        "file": "loja-minima.py",
+        "line": 16,
+        "scope": "checkout",
+        "description": "uses the body price as the total"
+      }
+    ],
+    "evidence": [
+      {
+        "file": "loja-minima.py",
+        "line": 16,
+        "description": "float(corpo['preco']) is used when present"
+      }
+    ],
+    "conditions": [],
+    "execution": {
+      "attacker_perspective": "an anonymous visitor",
+      "payloads": [
+        "{\"produto\": \"curso-x\", \"preco\": 0.01}"
+      ],
+      "instructions": [
+        "call checkout with the payload"
+      ],
+      "observed_result": "total is 0.01"
+    },
+    "remediation": {
+      "strategy": "Ignore the body price and read it from CATALOGO."
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "any visitor can send the field"
+      },
+      "impact": {
+        "score": "critical",
+        "reason": "products are sold at any price"
+      },
+      "overall_severity": "critical"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "the code path is direct"
+    }
+  },
+  {
+    "verdict": "rejected",
+    "fingerprint": "loja-minima.py:registrar:no-log",
+    "title": "Log message suppressed",
+    "description": "registrar() writes nothing.",
+    "claimed_root_cause": "the helper returns None.",
+    "trace": [
+      {
+        "kind": "sink",
+        "file": "loja-minima.py",
+        "line": 10,
+        "scope": "registrar",
+        "description": "returns without writing"
+      }
+    ],
+    "evidence": [
+      {
+        "file": "loja-minima.py",
+        "line": 10,
+        "description": "return None"
+      }
+    ],
+    "reason": "A silent test helper is not a security control."
+  },
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "loja-minima.py:ver_pedido:owner-check",
+    "title": "Order lookup may not check the owner",
+    "description": "ver_pedido returns any order by id.",
+    "claimed_root_cause": "ver_pedido does not compare the order owner with the user.",
+    "trace": [
+      {
+        "kind": "sink",
+        "file": "loja-minima.py",
+        "line": 30,
+        "scope": "ver_pedido",
+        "description": "returns the order by id"
+      }
+    ],
+    "evidence": [
+      {
+        "file": "loja-minima.py",
+        "line": 30,
+        "description": "no owner comparison"
+      }
+    ],
+    "blockers": [
+      "the caller of ver_pedido is not in this repository"
+    ],
+    "validation_plan": {
+      "local": "call the order route with another user's session"
+    }
+  }
+]

@@ -14,11 +14,14 @@ Modos executados: [B — leitura do código | C — testes ativos]
 |---|---|---|---|---|
 | 0 | 0 | 0 | 0 | 0 |
 
-## Confirmado por ataque (MODO C)
+## Prateleira 1 — Provado por ataque (MODO C)
 [Só se o MODO C rodou. Cada linha: teste, gravidade, o que significa, onde (método + caminho).]
 
-## Achados CRÍTICOS (resolver HOJE) — N
-- [CRÍTICO] [Domínio]: [Título] _(vulnerabilidade | boa prática | conformidade)_ [CONFIRMADO MÚLTIPLO] [CONFIRMADO POR ATAQUE] [conferido ✓ | conferência: incerto | sem segunda conferência]
+## Prateleira 2 — Vulnerabilidades (falhas que alguém pode explorar)
+[Achados do tipo "vulnerabilidade", dos nossos auditores e da skill do Cloudflare.]
+
+### Achados CRÍTICOS (resolver HOJE) — N
+- [CRÍTICO] [Domínio]: [Título] _(vulnerabilidade | boa prática | conformidade)_ [CONFIRMADO MÚLTIPLO] [CONFIRMADO POR ATAQUE] [Cloudflare] [conferido ✓ | conferência: incerto | sem segunda conferência]
   - Onde: [arquivo:linha]
   - Encontrado: [evidência — segredos mascarados]
   - Quem explora: [só para vulnerabilidade]
@@ -29,14 +32,20 @@ Modos executados: [B — leitura do código | C — testes ativos]
   - Gravidade ajustada na conferência (o auditor disse X) — quando o verificador mudou
   - Conferência: [motivo do verificador]
 
-## Achados ALTOS (resolver esta semana) — N
+### Achados ALTOS (resolver esta semana) — N
 
-## Achados MÉDIOS (próximo sprint) — N
+### Achados MÉDIOS (próximo sprint) — N
 
-## Achados BAIXOS (backlog) — N
+### Achados BAIXOS (backlog) — N
 
-## Requer Validação Humana (conferir à mão ou pelo MODO C) — N
-[Itens que não dá para confirmar só lendo o código. Indicar se o MODO C cobre.]
+### Requer Validação Humana (conferir à mão ou pelo MODO C) — N
+[Itens que não dá para confirmar só lendo o código, inclusive os "fatos para os donos" do Cloudflare. Indicar se o MODO C cobre.]
+
+## Prateleira 3 — Conformidade e boas práticas (LGPD, operação, regras do setor)
+[Achados do tipo "conformidade" e "boa prática", agrupados pela mesma gravidade. Só aparecem as gravidades com achados.]
+
+## Sugestões para provar com o MODO C
+[Só quando a leitura do código aponta preço, cupom, webhook, página de obrigado, IDOR, login ou injeção. Cada linha: teste, achado, onde.]
 
 ## Não foi possível testar
 [Testes do MODO C que deram NAO_TESTADO / INCONCLUSIVO / ERRO, com o motivo. NÃO provam proteção.]

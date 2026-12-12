@@ -107,7 +107,7 @@ class CaminhoCompleto(unittest.TestCase):
                          "--modo-c", modo_c, "--resumo", "Resumo de teste.")
         self.assertEqual(processo.returncode, 0, processo.stderr)
         report = (self.pasta / "report.md").read_text()
-        for secao in ("Modos executados: B — leitura do código | C — testes ativos", "## Confirmado por ataque (MODO C)",
+        for secao in ("Modos executados: B — leitura do código | C — testes ativos", "## Prateleira 1 — Provado por ataque (MODO C)", "## Prateleira 2 — Vulnerabilidades",
                       "## Não foi possível testar", "## Descartados na segunda conferência", "## O que NÃO foi revisado",
                       "## Plano de Ação", "POST /api/checkout", "Gravidade ajustada na conferência"):
             with self.subTest(secao=secao):
