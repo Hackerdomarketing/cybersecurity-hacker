@@ -5,7 +5,8 @@ parceria continua funcionando. NUNCA edita um arquivo da skill deles.
 
 Comandos:
     localizar            (padrão) onde ela está, qual versão, se o Node.js serve e se os arquivos que a nossa
-                         ponte usa continuam lá. Sai 0 se dá para usar, 1 se não está instalada ou não dá para usar.
+                         ponte usa continuam lá. Se a NOSSA skill foi instalada copiando a pasta (sem a loja),
+                         avisa como trocar para a loja e passar a receber as atualizações sozinha. Sai 0 se dá para usar, 1 se não está instalada ou não dá para usar.
     novidade             pergunta ao GitHub qual é o envio mais novo do Cloudflare e compara com o instalado.
                          Manda só um pedido de leitura para o GitHub; nenhum dado do projeto sai do computador.
     conferir-contrato    roda os programas do Cloudflare instalados num código de exemplo fixo e passa o resultado
@@ -111,6 +112,29 @@ def instalacoes(projeto=None):
     return achadas
 
 
+def como_a_nossa_foi_instalada(pasta=None):
+    """'loja' (plugin, se atualiza sozinha), 'pasta copiada' (numa pasta de skills: fica parada na versão
+    copiada) ou 'outra' (por exemplo a pasta de desenvolvimento, sem aviso)."""
+    pasta = Path(pasta or NOSSA_SKILL).resolve()
+    cache = (pasta_de_configuracao() / "plugins" / "cache").resolve()
+    if cache in pasta.parents:
+        return "loja"
+    if pasta.parent.name == "skills":
+        return "pasta copiada"
+    return "outra"
+
+
+AVISO_TROCAR_PARA_LOJA = """\
+ℹ️  Esta cybersecurity-hacker foi instalada copiando a pasta ({pasta}).
+   Assim ela fica parada nesta versão e não recebe as melhorias sozinha.
+   Para passar a receber, troque uma vez pela loja de plugins do Claude Code:
+   1. Guarde esta pasta fora das skills (não apague): mv "{pasta}" ~/cybersecurity-hacker-copia-antiga
+   2. No terminal: claude plugin marketplace add Hackerdomarketing/cybersecurity-hacker
+   3. No terminal: claude plugin install cybersecurity-hacker@hackers-do-marketing
+   4. No Claude Code: /plugin > Marketplaces > hackers-do-marketing > ligar a atualização automática
+   Passo a passo: https://github.com/Hackerdomarketing/cybersecurity-hacker#atualizar-de-uma-pasta-copiada"""
+
+
 def versao_do_node():
     try:
         saida = subprocess.run(["node", "--version"], capture_output=True, text=True, timeout=10).stdout.strip()
@@ -134,10 +158,15 @@ def localizar(como_json=False):
         "node": node, "node_ok": node_ok, "arquivos_faltando": faltando,
         "pode_usar": bool(principal) and node_ok and not faltando,
         "conflito": len({c["tipo"] for c in copias}) > 1,
+        "nossa_instalacao": como_a_nossa_foi_instalada(),
     }
+    estado["trocar_para_loja"] = estado["nossa_instalacao"] == "pasta copiada"
     if como_json:
         print(json.dumps(estado, ensure_ascii=False, indent=2))
         return 0 if estado["pode_usar"] else 1
+    if estado["trocar_para_loja"]:
+        print(AVISO_TROCAR_PARA_LOJA.format(pasta=NOSSA_SKILL))
+        print()
     if not principal:
         print("❌ A skill do Cloudflare (security-audit) não está instalada.")
         print("   Pela loja: claude plugin install cybersecurity-hacker@hackers-do-marketing (ela vem junto).")

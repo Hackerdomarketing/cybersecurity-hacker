@@ -7,6 +7,8 @@
 
 [Leia em português (Brasil)](#pt-br)
 
+> **Installed before December 2026?** Your copy does not update by itself. [Switch to the plugin store in 4 steps](#upgrade-from-a-copied-folder) and every improvement reaches you automatically.
+
 Your checkout can look fine in the code and still let a buyer pay $1 for a $497 course: the server trusts a price that came from the browser. A single-use coupon works 7 times because 20 orders arrived in the same instant. A secret key deleted from the code is still sitting in the git history. Reading the code only lets you *suspect* this kind of hole. **Mode C** sends the real requests to your test server and shows you which ones get through.
 
 <p align="center"><img src="docs/imagens/ilustracao-golpe-do-preco-en.jpg" alt="Illustration: a monitor in a dark room shows a course checkout with the price $497 crossed out and $1 in its place, under a red VULNERABLE stamp, while a gloved hand rests on the keyboard" width="720"></p>
@@ -62,9 +64,25 @@ git clone https://github.com/Hackerdomarketing/cybersecurity-hacker.git ~/.claud
 python3 ~/.claude/skills/cybersecurity-hacker/scripts/parceiro-cloudflare.py instalar
 ```
 
-The second command copies Cloudflare's skill to `~/.claude/skills/security-audit` the way Cloudflare's README says (`cp -rL`). Run `parceiro-cloudflare.py novidade` to see if there is a newer version and `parceiro-cloudflare.py atualizar` between audits. Without Cloudflare's skill, Mode B still runs with our 6 auditors covering everything.
+The second command copies Cloudflare's skill to `~/.claude/skills/security-audit` the way Cloudflare's README says (`cp -rL`). Run `parceiro-cloudflare.py novidade` to see if there is a newer version and `parceiro-cloudflare.py atualizar` between audits. Without Cloudflare's skill, Mode B still runs with our 6 auditors covering everything. A copied folder does not update by itself, so the skill reminds you at each audit how to switch to the store.
 
 </details>
+
+### Upgrade from a copied folder
+
+If you installed by copying the folder (the `git clone` above, which was the only way before December 2026), your copy stays frozen on the version you downloaded. Switch to the plugin store once:
+
+1. Move the old folder out of the skills folder (keep it, don't delete it):
+
+   ```bash
+   mv ~/.claude/skills/cybersecurity-hacker ~/cybersecurity-hacker-old-copy
+   ```
+
+2. Add the store: `claude plugin marketplace add Hackerdomarketing/cybersecurity-hacker`
+3. Install: `claude plugin install cybersecurity-hacker@hackers-do-marketing` (Cloudflare's skill comes with it)
+4. Turn on auto-update: in Claude Code type `/plugin`, open **Marketplaces**, choose `hackers-do-marketing` and turn on auto-update.
+
+`claude plugin list` now shows both plugins. When everything works, you can delete `~/cybersecurity-hacker-old-copy`.
 
 > The skill's instructions, manuals and reports are written in Brazilian Portuguese. You can talk to Claude in any language.
 
@@ -240,6 +258,8 @@ The code-review part uses [Cloudflare's security-audit skill](https://github.com
 
 [Read in English](#english)
 
+> **Instalou antes de dezembro de 2026?** A sua cópia não se atualiza sozinha. [Troque pela loja de plugins em 4 passos](#atualizar-de-uma-pasta-copiada) e cada melhoria chega até você automaticamente.
+
 O código do seu checkout pode parecer certo e ainda deixar alguém pagar R$ 1 num curso de R$ 497, porque o servidor confia no preço que veio do navegador. O cupom de uso único funciona 7 vezes porque 20 pedidos chegaram no mesmo instante. A chave secreta apagada do código continua guardada no histórico do git. Lendo o código, dá só para *suspeitar* desses buracos. O **Modo C** manda as requisições de verdade para o seu servidor de teste e mostra quais passam.
 
 <p align="center"><img src="docs/imagens/ilustracao-golpe-do-preco.jpg" alt="Ilustração: um monitor numa sala escura mostra o preço R$ 497 riscado e R$ 1 no lugar, sob um carimbo vermelho VULNERÁVEL, enquanto uma mão de luva repousa no teclado" width="720"></p>
@@ -295,9 +315,25 @@ git clone https://github.com/Hackerdomarketing/cybersecurity-hacker.git ~/.claud
 python3 ~/.claude/skills/cybersecurity-hacker/scripts/parceiro-cloudflare.py instalar
 ```
 
-O segundo comando copia a skill do Cloudflare para `~/.claude/skills/security-audit` do jeito que o README do Cloudflare manda (`cp -rL`). Rode `parceiro-cloudflare.py novidade` para ver se há versão nova e `parceiro-cloudflare.py atualizar` entre uma auditoria e outra. Sem a skill do Cloudflare, o Modo B continua rodando com os nossos 6 auditores cobrindo tudo.
+O segundo comando copia a skill do Cloudflare para `~/.claude/skills/security-audit` do jeito que o README do Cloudflare manda (`cp -rL`). Rode `parceiro-cloudflare.py novidade` para ver se há versão nova e `parceiro-cloudflare.py atualizar` entre uma auditoria e outra. Sem a skill do Cloudflare, o Modo B continua rodando com os nossos 6 auditores cobrindo tudo. Uma pasta copiada não se atualiza sozinha, por isso a skill lembra a cada auditoria como trocar pela loja.
 
 </details>
+
+### Atualizar de uma pasta copiada
+
+Se você instalou copiando a pasta (o `git clone` acima, que era o único jeito antes de dezembro de 2026), a sua cópia ficou parada na versão que você baixou. Troque pela loja de plugins uma vez:
+
+1. Tire a pasta antiga da pasta de skills (guarde, não apague):
+
+   ```bash
+   mv ~/.claude/skills/cybersecurity-hacker ~/cybersecurity-hacker-copia-antiga
+   ```
+
+2. Adicione a loja: `claude plugin marketplace add Hackerdomarketing/cybersecurity-hacker`
+3. Instale: `claude plugin install cybersecurity-hacker@hackers-do-marketing` (a skill do Cloudflare vem junto)
+4. Ligue a atualização automática: no Claude Code, digite `/plugin`, abra **Marketplaces**, escolha `hackers-do-marketing` e ligue a atualização automática.
+
+Agora `claude plugin list` mostra os dois plugins. Quando tudo estiver funcionando, pode apagar `~/cybersecurity-hacker-copia-antiga`.
 
 ## Primeiro uso
 

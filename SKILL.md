@@ -81,7 +81,7 @@ A skill oficial de auditoria do Cloudflare (`security-audit`) fica **separada e 
 python3 scripts/parceiro-cloudflare.py localizar --projeto <pasta do projeto>
 ```
 
-Ele diz se a skill do Cloudflare está instalada, **o nome para chamar** (`security-audit:security-audit` pela loja; `security-audit` numa pasta solta), a versão e se o Node.js serve (18 ou mais novo). Saiu 1 (não instalada ou sem Node): avisar o usuário em uma frase e seguir **sem o Cloudflare**, com os 6 auditores cobrindo tudo, como antes. Se avisar "conflito", contar ao usuário que há uma cópia solta além da loja e oferecer apagar a solta (depois de guardar uma cópia). Depois de uma versão nova do Cloudflare, rodar também `conferir-contrato`: se o formato deles mudou, a ponte anexa o relatório deles como está e o aviso vai para o relatório.
+Ele diz se a skill do Cloudflare está instalada, **o nome para chamar** (`security-audit:security-audit` pela loja; `security-audit` numa pasta solta), a versão e se o Node.js serve (18 ou mais novo). Saiu 1 (não instalada ou sem Node): avisar o usuário em uma frase e seguir **sem o Cloudflare**, com os 6 auditores cobrindo tudo, como antes. Se avisar "conflito", contar ao usuário que há uma cópia solta além da loja e oferecer apagar a solta (depois de guardar uma cópia). Se começar com "ℹ️ Esta cybersecurity-hacker foi instalada copiando a pasta" (no JSON, `trocar_para_loja: true`), a **nossa** skill está parada na versão copiada: contar ao usuário em uma frase que ela não recebe melhorias sozinha, mostrar os 4 passos do aviso para trocar pela loja e seguir com a auditoria; nunca mover nem apagar a pasta por conta própria. Depois de uma versão nova do Cloudflare, rodar também `conferir-contrato`: se o formato deles mudou, a ponte anexa o relatório deles como está e o aviso vai para o relatório.
 
 ### Quem faz o quê
 
@@ -397,7 +397,7 @@ O porteiro é o modo **Diff review** da skill do Cloudflare (`DIFF-REVIEW.md` de
 | `comum_achados.py` | Regras compartilhadas (gravidade, leitura do JSON dos agentes, "mesmo defeito") |
 | `testar-ataques.py` | MODO C: 12 ataques, com pedido de controle, trava de ambiente, ensaio (`--simular`) e relatório. Só biblioteca padrão do Python |
 | `procurar-chaves-expostas.py` | MODO C: chaves no código, no histórico do git e no site publicado; sempre mascaradas. Só leitura |
-| `parceiro-cloudflare.py` | Passo 0: acha a skill do Cloudflare (loja ou pasta solta), versão, Node, conflito · `novidade` · `conferir-contrato` (roda os programas dele num exemplo fixo e passa pela nossa ponte) · `instalar`/`atualizar` (plano B por cópia, como o README deles manda). Nunca edita a skill deles |
+| `parceiro-cloudflare.py` | Passo 0: acha a skill do Cloudflare (loja ou pasta solta), versão, Node, conflito; avisa quando a nossa foi instalada copiando a pasta · `novidade` · `conferir-contrato` (roda os programas dele num exemplo fixo e passa pela nossa ponte) · `instalar`/`atualizar` (plano B por cópia, como o README deles manda). Nunca edita a skill deles |
 | `importar-resultado-cloudflare.py` | Ponte: `final.json`/`findings.json` do Cloudflare → `achados.json`, vereditos traduzidos, junção com os nossos, etapas que não rodaram e sugestões para o MODO C; formato desconhecido não quebra (anexa o relatório deles) |
 | `gerar-mapa-de-ameacas.py` | MODO A: respostas do dono + rascunho técnico do Cloudflare → `THREAT-MODEL.md` (formato oficial v1) e `.security-audit/context.md`, sem sobrescrever o do dono |
 

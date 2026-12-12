@@ -232,6 +232,36 @@ class Localizador(unittest.TestCase):
         self.assertTrue(estado["conflito"])
         self.assertEqual(estado["principal"]["tipo"], "plugin", "a da loja tem preferência")
 
+    def rodar_copia_da_nossa(self, destino):
+        """Copia o programa para outro lugar, como se a nossa skill tivesse sido instalada ali."""
+        scripts = destino / "scripts"
+        scripts.mkdir(parents=True)
+        shutil.copy(PARCEIRO, scripts / Path(PARCEIRO).name)
+        ambiente = dict(os.environ, CLAUDE_CONFIG_DIR=str(self.config))
+        processo = rodar(scripts / Path(PARCEIRO).name, "localizar", "--projeto", self.projeto, ambiente=ambiente)
+        processo_json = rodar(scripts / Path(PARCEIRO).name, "localizar", "--json", "--projeto", self.projeto,
+                              ambiente=ambiente)
+        return processo.stdout, json.loads(processo_json.stdout)
+
+    def test_nossa_skill_copiada_avisa_para_trocar_pela_loja(self):
+        saida, estado = self.rodar_copia_da_nossa(self.config / "skills" / "cybersecurity-hacker")
+        self.assertEqual(estado["nossa_instalacao"], "pasta copiada")
+        self.assertTrue(estado["trocar_para_loja"])
+        self.assertIn("claude plugin install cybersecurity-hacker@hackers-do-marketing", saida)
+        self.assertIn("atualização automática", saida)
+
+    def test_nossa_skill_pela_loja_nao_avisa(self):
+        destino = self.config / "plugins" / "cache" / "hackers-do-marketing" / "cybersecurity-hacker" / "abc123"
+        saida, estado = self.rodar_copia_da_nossa(destino)
+        self.assertEqual(estado["nossa_instalacao"], "loja")
+        self.assertFalse(estado["trocar_para_loja"])
+        self.assertNotIn("foi instalada copiando a pasta", saida)
+
+    def test_pasta_de_desenvolvimento_nao_avisa(self):
+        saida, estado = self.rodar_copia_da_nossa(self.temporaria / "projetos" / "cybersecurity-hacker")
+        self.assertEqual(estado["nossa_instalacao"], "outra")
+        self.assertNotIn("foi instalada copiando a pasta", saida)
+
     def test_pasta_que_nao_e_do_cloudflare_e_ignorada(self):
         pasta = self.config / "skills" / "security-audit"
         pasta.mkdir(parents=True)
