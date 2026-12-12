@@ -1,5 +1,7 @@
 # Estudo-base 02: Família Operação & Confiabilidade
 
+**Última verificação: 2026-12-12 (correções pontuais; o restante reflete pesquisa de 2026-05)**
+
 **Domínios cobertos:** Observabilidade profunda, Disaster Recovery, Incident Response, FinOps
 **Fontes consultadas:** AWS Well-Architected (pilar Reliability + Operational Excellence), Google SRE Book, OpenTelemetry spec, FinOps Foundation Framework
 **Tier predominante:** Ouro (especificações oficiais) + Prata (livros canônicos)
@@ -109,8 +111,8 @@
 - [ ] **Postmortem blameless** — cultura, não opcional
 - [ ] **Action items dos postmortems** rastreados em backlog (com SLA)
 - [ ] **Métricas de incidente** acompanhadas: MTTD, MTTR, MTBF
-- [ ] **Chaos engineering** em ambientes ≠ prod (GameDays trimestrais)
-- [ ] **Plano de comunicação à ANPD em 48-72h** se incidente envolve dados pessoais (LGPD art. 48)
+- [ ] **Chaos engineering / GameDays** (trimestrais): comece em ambiente de teste/staging para ganhar confiança, mas a prática de referência executa experimentos controlados **em produção**, com raio de explosão pequeno, hipótese de estado estável, abort automático e aprovação do dono do serviço — "amostrar tráfego real é a única forma de capturar o caminho real das requisições" (conferido em 2026-12-12: https://principlesofchaos.org/). Staging sozinho não valida a produção
+- [ ] **Plano de comunicação à ANPD e aos titulares em até 3 dias úteis** a partir do conhecimento de incidente que possa acarretar risco ou dano relevante (LGPD art. 48 diz apenas "prazo razoável, conforme definido pela autoridade nacional"; o prazo numérico vem da Resolução CD/ANPD nº 15/2024, arts. 6 e 9; comunicação preliminar permite completar as informações em até 20 dias úteis) (conferido em 2026-12-12: https://www.gov.br/anpd/pt-br/assuntos/incidente-de-seguranca e https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm). Detalhes em `references/lgpd.md`
 
 ### Antipadrões críticos
 
@@ -167,13 +169,14 @@
 
 | Claim | Fontes | Nível de certeza |
 |---|---|---|
-| Postmortems devem ser blameless | Google SRE Book, PagerDuty, Etsy Code-as-Craft blog | Ouro |
-| RED/USE são frameworks de métricas válidos | Tom Wilkie (Weaveworks), Brendan Gregg (Netflix), Datadog blog | Ouro |
+| Postmortems devem ser blameless | Google SRE Book, PagerDuty, Etsy Code-as-Craft blog | Prata (livro canônico + docs/blog de vendor; sem norma formal) |
+| RED/USE são frameworks de métricas válidos | Tom Wilkie (Weaveworks), Brendan Gregg (Netflix), Datadog blog | Prata (autores de referência + blog de vendor) |
 | RTO/RPO devem ser definidos por serviço | AWS WA, Azure Architecture Center, GCP Cloud Architecture | Ouro |
-| Alertas em sintoma > causa | Google SRE Book, Datadog blog, Grafana Labs | Ouro |
-| Status page pública é obrigatória em SaaS sério | Statuspage, Atlassian, Heroku Status, AWS Status — todos têm | Ouro (prática consolidada) |
+| Alertas em sintoma > causa | Google SRE Book, Datadog blog, Grafana Labs | Prata (livro canônico + blogs de vendor) |
+| Status page pública é obrigatória em SaaS sério | Statuspage, Atlassian, Heroku Status, AWS Status — todos têm | Bronze (prática de mercado observada; "obrigatória" é convenção, não norma) |
 
 ## Status
 
 - [x] Nível 1-3 + Nível 6 (síntese) executados
+- [x] Correções pontuais de 2026-12-12 (prazo ANPD, chaos engineering, rótulos de tier) conferidas em fonte primária
 - [ ] Nível 4 (escavação sistêmica em material de cada vendor) — deferido para `references/` da skill

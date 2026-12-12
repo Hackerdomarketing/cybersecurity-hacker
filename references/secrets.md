@@ -14,6 +14,8 @@ Escopo: achar segredo onde ele não deveria estar. Como guardar e rotacionar dir
 
 ### Tabela de padrões de chaves reais conhecidas
 
+> **Fonte única:** a lista completa que a skill usa é `PADROES` em `scripts/procurar-chaves-expostas.py` (inclui também npm, GitLab, Asaas, Brevo, Telegram, Discord, Azure, conta de serviço Google e variáveis com nome de segredo em formato `.env`, com ou sem aspas). Esta tabela resume os casos mais comuns e explica quais chaves são públicas por natureza. Formato novo de chave: acrescente no script, não aqui.
+
 Ordem importa: testar `sk-ant-` antes de `sk-`, e `sk-proj-` antes de `sk-` genérico.
 
 | Provedor | Tipo | Regex (aproximado) | Público? |
@@ -86,7 +88,7 @@ rg -n 'echo .*\$\{\{ *secrets\.|set -x|printenv|env\b' .github/workflows
 
 Outros lugares: Dockerfile (`ENV`/`ARG` com valor), `docker-compose.yml`, arquivos de teste/fixtures, notebooks `.ipynb` (saídas salvas), README e docs, capturas de tela no repo, `vercel.json`/`netlify.toml`, arquivos `*.tfstate` (Terraform guarda segredo em claro), páginas publicadas (HTML/JS servido).
 
-**Automação:** a skill tem `scripts/procurar-chaves-expostas.py`, que roda essa tabela de padrões sobre a pasta local (código, `.env`, histórico git, bundle, sourcemaps) e também sobre o site publicado (baixa o HTML e os JS servidos), já mascarando o resultado. Usar o script primeiro e o grep manual para confirmar e dar contexto. Complemento: `gitleaks detect --source . --log-opts="--all"` e `trufflehog git file://. --only-verified`.
+**Automação:** a skill tem `scripts/procurar-chaves-expostas.py`, que roda a lista `PADROES` sobre a pasta local (código, arquivos `.env` de exemplo ou enviados ao git, histórico git, pasta pública, bundle, sourcemaps) e sobre o site publicado (HTML, JS carregados pela página e pelos próprios JS, `.map` e arquivos sensíveis esquecidos como `/.env`, `/.git/HEAD` e `backup.sql`), já mascarando o resultado. O `.env` local fora do git é o lugar certo dos segredos: o script só o conta, não alarma. Ele avisa quando o histórico git é maior que o limite lido. Usar o script primeiro e o grep manual para confirmar e dar contexto. Complemento: `gitleaks detect --source . --log-opts="--all"` e `trufflehog git file://. --only-verified`.
 
 ## Checks com severidade
 

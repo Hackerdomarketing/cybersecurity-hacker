@@ -39,7 +39,8 @@ grep -rnE 'egress' -A6 --include='*.tf' | grep '0.0.0.0/0'
 | Security Group com `0.0.0.0/0` (ou `::/0`) em porta de admin (22 SSH, 3389 RDP, painéis internos) | CRÍTICO |
 | Sem segregação de subnets (app e banco em subnet pública, tudo com IP público) | ALTO |
 | Workloads sem `NetworkPolicy` em Kubernetes multi-serviço (qualquer pod fala com qualquer pod) | ALTO |
-| Metadata service acessível sem IMDSv2 (`http_tokens = "optional"`) em instância que faz fetch de URL do usuário | ALTO (cruza com SSRF em `midia.md`) |
+| Metadata service acessível sem IMDSv2 (`http_tokens = "optional"`) em instância que faz fetch de URL do usuário | ALTO (cruza com SSRF em `midia.md`). Atenção: IMDSv2 obrigatório **não é padrão universal** — depende do parâmetro da AMI (`imds-support = v2.0`), do padrão de conta por região (`modify-instance-metadata-defaults`) ou do que o `metadata_options` do launch template/instância define; por isso ler o IaC e não assumir. Padrão real da conta = VALIDAÇÃO HUMANA (fonte oficial conferida em 2026-12-12: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html) |
+| IMDSv2 exigido com `http_put_response_hop_limit = 1` em instância que hospeda contêineres que precisam do metadata (a AWS recomenda hop limit 2 em ambiente de contêiner; o limite 2 amplia o alcance, então usar só quando necessário) | BAIXO (informativo; fonte: mesma página da AWS acima) |
 | Egress sem allowlist em workload sensível (processa pagamento, mídia de usuário, segredos) | MÉDIO |
 | VPC flow logs desativados | MÉDIO |
 | Peering de VPC com rotas amplas (`0.0.0.0/0` ou CIDR inteiro) entre prod e não-prod | MÉDIO |
@@ -72,8 +73,12 @@ resource "aws_flow_log" "vpc" {
   iam_role_arn    = aws_iam_role.flow.arn
 }
 
-# Instâncias: IMDSv2 obrigatório
-metadata_options { http_tokens = "required" }
+# Instâncias: IMDSv2 obrigatório (hop limit 2 só se contêineres na instância precisarem do metadata)
+metadata_options {
+  http_endpoint               = "enabled"
+  http_tokens                 = "required"
+  http_put_response_hop_limit = 1
+}
 ```
 
 Acesso administrativo: SSM Session Manager, bastion com IP restrito ou VPN (Tailscale/WireGuard) em vez de porta 22 aberta.
@@ -99,7 +104,7 @@ Acesso administrativo: SSM Session Manager, bastion com IP restrito ou VPN (Tail
 ## Fontes
 
 - AWS VPC User Guide — Security groups, Network ACLs, VPC Flow Logs, VPC peering
-- AWS EC2 User Guide — Instance Metadata Service v2 (IMDSv2)
+- AWS EC2 User Guide — Instance Metadata Service v2 (IMDSv2) e "Configure instance metadata options for new instances" (padrões por conta/AMI; conferido em 2026-12-12)
 - CIS Amazon Web Services Foundations Benchmark (seções de Networking/Logging)
 - Kubernetes docs — Network Policies
 - OWASP Server-Side Request Forgery Prevention Cheat Sheet

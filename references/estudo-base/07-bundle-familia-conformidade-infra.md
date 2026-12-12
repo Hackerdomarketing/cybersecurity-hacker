@@ -1,8 +1,10 @@
 # Estudo-base 07: Família Conformidade & Infra (parte não-LGPD)
 
+**Última verificação: 2026-12-12 (correções pontuais; o restante reflete pesquisa de 2026-05)**
+
 **Domínios cobertos:** IaC (Terraform/Pulumi), DevEx (docs internas, runbooks, OpenAPI), ML/IA infra (model serving, vector DB, RAG)
-**Nota:** LGPD vai ter Bundle 08 dedicado (pós-transcrição do vídeo). Compliance audit/retenção/deleção genérico fica neste Bundle.
-**Fontes consultadas:** HashiCorp Terraform docs, Pulumi docs, OpenTofu, NIST SP 800-53 (audit/retenção), OWASP ML Top 10, OWASP LLM Top 10, NIST AI RMF, Pinecone/Weaviate/Qdrant security docs
+**Nota:** LGPD está em `references/lgpd.md` (não existe "Bundle 08"). Compliance audit/retenção/deleção genérico fica neste bundle.
+**Fontes consultadas:** HashiCorp Terraform docs, Pulumi docs, OpenTofu, NIST SP 800-53 (audit/retenção), OWASP ML Top 10, OWASP Top 10 for LLM Applications (edição 2025), NIST AI RMF, Pinecone/Weaviate/Qdrant security docs
 
 ---
 
@@ -17,7 +19,7 @@
 | Ferramenta | Linguagem | Modelo | Quando usar |
 |---|---|---|---|
 | **Terraform** | HCL | Declarativo | Padrão da indústria, multi-cloud, ecossistema rico |
-| **OpenTofu** | HCL | Declarativo | Fork open-source do Terraform (licença BSL) |
+| **OpenTofu** | HCL | Declarativo | Fork open-source do Terraform, licença **MPL-2.0** (Linux Foundation). O **Terraform** é que mudou de MPL 2.0 para **BSL 1.1** (Business Source License) em 2023-08-10 (conferido em 2026-12-12: https://github.com/opentofu/opentofu e https://www.hashicorp.com/en/blog/hashicorp-adopts-business-source-license) |
 | **Pulumi** | TS/Python/Go/C# | Declarativo + imperativo | Times com forte preferência por linguagem real |
 | **CloudFormation** | JSON/YAML | Declarativo | Só AWS, suporte oficial AWS |
 | **CDK** | TS/Python/Java | Imperativo → CFN | Quem usa só AWS e prefere linguagem |
@@ -26,13 +28,13 @@
 ### Checks operacionais
 
 - [ ] **Todos os recursos cloud em IaC** — `terraform import` para legacy, eliminar drift
-- [ ] **Estado remoto** (S3+DynamoDB lock, Terraform Cloud, Pulumi Service) — nunca local
+- [ ] **Estado remoto com lock** (S3 com `use_lockfile = true`, Terraform Cloud/HCP, Pulumi Service) — nunca local. O lock via DynamoDB (`dynamodb_table`) está **deprecated** no backend S3 e será removido numa versão futura; os dois mecanismos podem coexistir durante a migração (conferido em 2026-12-12: https://developer.hashicorp.com/terraform/language/backend/s3). Versões antigas ainda exigem DynamoDB — confira a versão do seu Terraform/OpenTofu
 - [ ] **State file encryptado at rest** + **acesso restrito** (state contém secrets)
 - [ ] **State NUNCA no git** (`.gitignore` strict)
 - [ ] **Drift detection** rodando regularmente (`terraform plan` semanal em CI)
 - [ ] **PR-based workflow** — mudança em prod só via PR aprovado
 - [ ] **Plan posted como comentário no PR** (Atlantis, Terraform Cloud, Spacelift)
-- [ ] **Policy as Code** validando plans (OPA/Sentinel/Checkov) — bloquear S3 público, etc
+- [ ] **Policy as Code** validando plans (OPA/Conftest, Sentinel, Checkov) e scan estático de IaC (**Trivy**, que absorveu o tfsec; o README do tfsec diz "Tfsec is now part of Trivy" e encoraja a migração — conferido em 2026-12-12: https://github.com/aquasecurity/tfsec) — bloquear S3 público, etc
 - [ ] **Estado por ambiente** isolado (dev/staging/prod em backends separados)
 - [ ] **Workspaces ou diretórios** por ambiente — não usar variáveis pra alternar
 - [ ] **Versão do provider/módulo pinada** (`required_providers` com `~>`)
@@ -128,18 +130,20 @@
 - [ ] **Cost per inference** tracked (especialmente LLM API)
 - [ ] **Fallback model** definido (se principal cair ou estourar quota)
 
-**Para LLM/RAG especificamente (OWASP LLM Top 10):**
-- [ ] **LLM01 — Prompt Injection:** input do user passa por sanitização e/ou role marker explícito
-- [ ] **System prompt** NUNCA exposto ao usuário (ele pode tentar extrair)
-- [ ] **LLM02 — Insecure Output Handling:** output do LLM tratado como user input (escape HTML, validar JSON)
-- [ ] **LLM03 — Training Data Poisoning:** se fine-tuning, dataset auditado
-- [ ] **LLM04 — Denial of Service:** rate limit + max_tokens + cost budget per user
-- [ ] **LLM05 — Supply Chain:** model hash verificado (HF download poisoning)
-- [ ] **LLM06 — Sensitive Info Disclosure:** PII detection antes de enviar pro LLM
-- [ ] **LLM07 — Insecure Plugin Design:** tools que o LLM pode chamar têm authz independente
-- [ ] **LLM08 — Excessive Agency:** ações destrutivas confirmadas humano-no-loop
-- [ ] **LLM09 — Overreliance:** UI deixa claro "AI generated, verify" para outputs críticos
-- [ ] **LLM10 — Model Theft:** API com auth + rate limit + watermark se proprietário
+**Para LLM/RAG especificamente (OWASP Top 10 for LLM Applications, edição 2025 — conferido em 2026-12-12: https://genai.owasp.org/llm-top-10/):**
+
+Numeração 2025: LLM01 Prompt Injection · LLM02 Sensitive Information Disclosure · LLM03 Supply Chain · LLM04 Data and Model Poisoning · LLM05 Improper Output Handling · LLM06 Excessive Agency · LLM07 System Prompt Leakage (novo) · LLM08 Vector and Embedding Weaknesses (novo) · LLM09 Misinformation · LLM10 Unbounded Consumption. A lista de 2023 (LLM02 Insecure Output Handling, LLM04 Model DoS, LLM06 Sensitive Info, LLM07 Insecure Plugin Design, LLM09 Overreliance, LLM10 Model Theft etc.) foi renumerada e reorganizada; "Overreliance" virou Misinformation e "Model Theft" passou a ser tratado dentro de Unbounded Consumption (a página LLM10:2025 cita DoS, perdas econômicas e model theft). Ao citar números, informe a edição.
+
+- [ ] **LLM01 — Prompt Injection (direta e indireta):** trate qualquer texto vindo de usuário, documento recuperado, e-mail, página web ou saída de ferramenta como **não confiável**. Mitigações estruturais: privilégio mínimo para o modelo, separação de dados e instruções, filtros de entrada/saída *fora* do modelo, aprovação humana para ações de impacto. Delimitadores e "role markers" ajudam, mas **não são uma fronteira de segurança**
+- [ ] **LLM02 — Sensitive Information Disclosure:** PII/segredos não entram no contexto sem necessidade; detecção/mascaramento de PII antes de enviar ao LLM e nas respostas
+- [ ] **LLM03 — Supply Chain:** hash/assinatura de modelos e datasets verificados (HF download poisoning), dependências de agentes/plugins/MCP revisadas
+- [ ] **LLM04 — Data and Model Poisoning:** se fine-tuning ou RAG com dados de terceiros, dataset auditado e fonte rastreável
+- [ ] **LLM05 — Improper Output Handling:** saída do LLM tratada como entrada de usuário não confiável (escape HTML, validar JSON/esquema, nunca executar direto em shell/SQL)
+- [ ] **LLM06 — Excessive Agency:** ferramentas com autorização **independente do modelo** (a ferramenta checa quem é o usuário e o que ele pode, não o prompt); ações destrutivas ou financeiras com confirmação humana (human-in-the-loop); permissões mínimas por ferramenta (o item "Insecure Plugin Design" de 2023 não tem entrada própria em 2025; o tema de autorização de ferramentas fica sob este item — mapeamento de nomenclatura feito por inferência, não confirmado em tabela oficial de migração)
+- [ ] **LLM07 — System Prompt Leakage:** **o system prompt não é segredo nem controle de segurança.** A OWASP afirma: "the system prompt should not be considered a secret, nor should it be used as a security control"; credenciais e connection strings não devem estar no prompt; guardrails ficam *fora* do LLM e "privilege separation, authorization bounds checks, and similar must not be delegated to the LLM" (conferido em 2026-12-12: https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/). Assuma que o prompt vaza e coloque nele só instruções de comportamento, nunca segredos ou regras de autorização
+- [ ] **LLM08 — Vector and Embedding Weaknesses:** controle de acesso fino e particionamento lógico por tenant/permissão no vector store ("permission-aware vector and embedding stores"), logs imutáveis de recuperação, embeddings tratados como dado sensível pois podem ser invertidos (conferido em 2026-12-12: https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/)
+- [ ] **LLM09 — Misinformation (antigo Overreliance):** UI deixa claro "gerado por IA, verifique" em saídas críticas; fundamentação (RAG com citação) e verificação humana
+- [ ] **LLM10 — Unbounded Consumption (antigo Model DoS + Model Theft):** rate limit por usuário/tenant, `max_tokens`, teto de custo diário (denial of wallet), limite de chamadas de ferramenta por tarefa, autenticação na API do modelo; watermark só se proprietário
 - [ ] **Vector DB com ACL por tenant** (Pinecone namespace, Qdrant collection, Weaviate multi-tenancy)
 - [ ] **Embeddings re-geradas** se modelo de embedding mudar (drift de espaço vetorial)
 - [ ] **PII em vectors** — embeddings podem ser invertidas parcialmente, tratar como dado sensível
@@ -153,7 +157,7 @@
 ### Antipadrões críticos
 
 ❌ Modelo deploy direto do notebook em prod (sem registry, sem teste)
-❌ Sistema prompt com instruções de segurança no início (LLM ignora — coloca no fim)
+❌ Tratar o system prompt como controle de segurança ou segredo — seja no início ou no fim do prompt, instruções podem ser contornadas por prompt injection e o texto pode vazar (OWASP LLM07:2025). Segurança vem de controles fora do modelo: autorização nas ferramentas, filtros, privilégio mínimo, aprovação humana. (A orientação anterior "coloque a instrução de segurança no fim do prompt" foi removida: posição do texto não é uma fronteira de segurança.)
 ❌ Vector DB sem tenant_id no filter → cross-tenant document leak via similarity search
 ❌ LLM com acesso de DB read+write sem confirmação humana em DELETE
 ❌ "Confiar no LLM" para validar input do usuário — LLM mente
@@ -167,7 +171,7 @@
 
 **Audit trail é construído antes do incidente, não depois.** Quando precisa, é tarde.
 
-### Checks operacionais (genéricos — LGPD vai ser detalhado em Bundle 08)
+### Checks operacionais (genéricos — LGPD está em `references/lgpd.md`)
 
 - [ ] **Audit log centralizado** — ações sensíveis em tabela append-only
 - [ ] **Log integrity** (hash chain, write-once storage)
@@ -199,13 +203,13 @@
 - **HashiCorp Terraform Best Practices** (developer.hashicorp.com)
 - **Pulumi Architecture & Concepts** docs
 - **OpenTofu docs** (opentofu.org)
-- **Checkov** + **tfsec** + **OPA** rules
+- **Checkov** + **Trivy** (sucessor do tfsec, que segue disponível mas sem foco de desenvolvimento) + **OPA** rules
 - **AWS Well-Architected** + **CIS Benchmarks**
 - **Backstage docs** (backstage.io)
 - **Stripe Engineering Blog** (DevEx posts)
 - **Spotify Engineering Blog** (Backstage origins, ADRs)
 - **GitHub Engineering** (golden path)
-- **OWASP LLM Top 10 (2023)** — owasp.org/www-project-top-10-for-large-language-model-applications
+- **OWASP Top 10 for LLM Applications 2025** — genai.owasp.org/llm-top-10/ (a edição 2023, em owasp.org/www-project-top-10-for-large-language-model-applications, está superada)
 - **OWASP ML Security Top 10**
 - **NIST AI Risk Management Framework (AI RMF 1.0)**
 - **NIST SP 800-53 Rev 5** — controles de audit/retenção
@@ -217,14 +221,15 @@
 
 | Claim | Fontes | Nível |
 |---|---|---|
-| State remoto + lock é obrigatório em Terraform multi-dev | HashiCorp, Pulumi, Spacelift | Ouro |
-| Prompt injection é vulnerabilidade #1 em LLM apps | OWASP LLM Top 10, Anthropic safety research, Simon Willison blog | Ouro |
+| State remoto + lock é obrigatório em Terraform multi-dev | HashiCorp (docs do backend S3, conferido), Pulumi, Spacelift | Ouro (HashiCorp) / Prata (Pulumi, Spacelift) |
+| Prompt injection é o risco #1 em LLM apps (LLM01 na edição 2023 e na 2025); o system prompt não é fronteira de segurança | OWASP Top 10 for LLM Applications 2025 (conferido), Anthropic safety research e blog de Simon Willison (não reconferidos) | Ouro (OWASP) + Bronze (blogs) |
 | Vector DB multi-tenant exige filtro server-side (não trust client) | Pinecone, Weaviate, Qdrant docs — todos | Ouro |
-| ADR (Architecture Decision Record) é prática validada | Michael Nygard origem, ThoughtWorks Tech Radar, GitHub Engineering | Ouro |
-| Pre-commit hooks devem ser rápidos (<5s) ou devs ignoram | Stripe Engineering blog, GitHub blog, devexp.io | Prata-Ouro |
+| ADR (Architecture Decision Record) é prática validada | Michael Nygard origem, ThoughtWorks Tech Radar, GitHub Engineering | Prata (post original + radar/blog de engenharia; sem norma formal) |
+| Pre-commit hooks devem ser rápidos ou devs ignoram ("<5s" é regra de bolso) | Stripe Engineering blog, GitHub blog (não reconferidos). A fonte "devexp.io" não foi localizada e foi removida | Bronze (prática de mercado; sem fonte primária conferida) |
 | security.txt é convenção esperada (RFC 9116) | RFC oficial IETF, GitHub uses, Google uses | Ouro |
 
 ## Status
 
 - [x] Níveis 1, 2, 3, 6 de verificação
-- [ ] Bundle 08 (LGPD profundo) será criado após transcrição do vídeo
+- [x] LGPD profunda: ver `references/lgpd.md` (não há "Bundle 08")
+- [x] Correções pontuais de 2026-12-12 (licença OpenTofu, lock S3, tfsec/Trivy, OWASP LLM Top 10 2025, system prompt, fontes) conferidas em fonte primária

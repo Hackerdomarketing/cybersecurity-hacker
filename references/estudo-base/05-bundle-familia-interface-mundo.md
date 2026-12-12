@@ -1,7 +1,9 @@
 # Estudo-base 05: Família Interface com o Mundo
 
+**Última verificação: 2026-12-12 (correções pontuais; o restante reflete pesquisa de 2026-05)**
+
 **Domínios cobertos:** DNS & Email Deliverability, API Gateway & Versionamento, Real-time (WebSocket/SSE/pub-sub), Notificações (push/SMS/email orquestrado), Processamento de Mídia
-**Fontes consultadas:** RFCs (7208 SPF, 6376 DKIM, 7489 DMARC, 8463 ARC, 6797 HSTS, 6455 WebSocket), M3AAWG Sender BCP, Google Postmaster Tools, Microsoft SNDS, BIMI Group spec, OWASP (REST/WebSocket/Mass Notification cheat sheets), AWS API Gateway docs, Kong, Apigee, FCM/APNS oficiais, Twilio anti-fraud + SHAKEN/STIR, ImageMagick CVE DB (CVE-2016-3714 ImageTragick e sucessores), ffmpeg security advisories, EXIF/IPTC privacy literatura (EFF, Mozilla)
+**Fontes consultadas:** RFCs (7208 SPF, 6376 DKIM, 8301 algoritmos DKIM, 9989 DMARC [obsoleta o RFC 7489 desde 2026-05], 8617 ARC, 6797 HSTS, 6455 WebSocket, 8594 Sunset, 9745 Deprecation), M3AAWG Sender BCP, Google Email sender guidelines, Microsoft Outlook sender requirements, Google Postmaster Tools, Microsoft SNDS, BIMI Group spec, OWASP (REST Security, WebSocket Security, File Upload, Webhook Security cheat sheets), AWS API Gateway docs, Kong, Apigee, FCM/APNS oficiais, Twilio anti-fraud + SHAKEN/STIR, ImageMagick CVE DB (CVE-2016-3714 ImageTragick e sucessores), ffmpeg docs e security advisories, EXIF/IPTC privacy literatura (EFF, Mozilla)
 **Tier predominante:** Ouro (RFCs, CVEs oficiais, specs IETF) + Prata (M3AAWG, OWASP, vendors)
 
 ---
@@ -10,13 +12,13 @@
 
 ### Princípio operacional
 
-**Email não é "entregar mensagem", é "passar 3 portões de identidade" (SPF + DKIM + DMARC) e ainda convencer o filtro de reputação.** SPF autoriza IP, DKIM autoriza conteúdo via assinatura, DMARC alinha os dois ao domínio visível (`From:`) e diz o que fazer se falhar. BIMI só funciona com DMARC em `p=quarantine` ou `p=reject` (enforcement real). DNS continua sendo a superfície mais subestimada — sem DNSSEC e CAA, qualquer takeover de DNS quebra TUDO acima.
+**Email não é "entregar mensagem", é "passar 3 portões de identidade" (SPF + DKIM + DMARC) e ainda convencer o filtro de reputação.** SPF autoriza IP, DKIM autoriza conteúdo via assinatura, DMARC alinha os dois ao domínio visível (`From:`) e diz o que fazer se falhar (a especificação vigente é o RFC 9989, publicado em 2026-05 como Proposed Standard, que obsoleta o RFC 7489 e o RFC 9091; conferido em 2026-12-12: https://datatracker.ietf.org/doc/html/rfc9989). BIMI só funciona com DMARC em `p=quarantine` ou `p=reject` (enforcement real). DNS continua sendo a superfície mais subestimada — sem DNSSEC e CAA, qualquer takeover de DNS quebra TUDO acima.
 
 ### Checks operacionais
 
 - [ ] **SPF publicado** com `v=spf1 ... -all` (hard fail) ou `~all` (soft) — nunca `+all` ou ausência
 - [ ] **SPF dentro do limite de 10 DNS lookups** (RFC 7208 §4.6.4) — usar `include:` com parcimônia, achatar quando passar
-- [ ] **DKIM com chave ≥ 2048 bits** — chaves 1024-bit são quebráveis (Zachary Harris/Wired 2012); rotacionar a cada 6-12 meses
+- [ ] **DKIM com chave RSA de 2048 bits** (mínimo normativo 1024, recomendado 2048: RFC 8301 §3.2 — "Signers MUST use RSA keys of at least 1024 bits" e "SHOULD use ... at least 2048"; o Google exige ≥ 1024 para Gmail e recomenda 2048) (conferido em 2026-12-12: https://www.rfc-editor.org/rfc/rfc8301.html e https://support.google.com/a/answer/81126). Correção histórica: o caso de 2012 (Zachary Harris, divulgado pela Wired e pelo US-CERT) envolveu chaves de **512 bits** (Google) e 768 bits (outros), fatoradas em horas; o CERT registra que RSA-768 e menores já foram fatoradas (https://kb.cert.org/vuls/id/268267, conferido em 2026-12-12). Isso não torna 1024 "quebrável" na prática hoje, mas 1024 é o piso e não é recomendado para chaves novas; rotacionar a cada 6-12 meses (prática comum, sem norma)
 - [ ] **DKIM com seletor versionado** (`s1._domainkey`, `s2._domainkey`) para permitir rotação sem downtime
 - [ ] **DMARC publicado** em `_dmarc.dominio.com` com `p=reject` ou no mínimo `p=quarantine` em produção
 - [ ] **DMARC com `rua=`** (relatórios agregados) e idealmente `ruf=` (forense) para visibilidade de abuso
@@ -29,8 +31,9 @@
 - [ ] **DNS rebinding mitigado** no app (validar `Host` header, bloquear respostas DNS para IPs privados/loopback em SSRF guards)
 - [ ] **Wildcards DNS** evitados em zonas sensíveis (`*.dominio.com` facilita phishing interno)
 - [ ] **Postmaster Tools (Google) e SNDS (Microsoft)** monitorados — bounce rate, spam complaint rate, IP reputation
-- [ ] **Spam complaint rate < 0.1%** (M3AAWG) e bounce rate < 2% — acima disso vira blacklist
-- [ ] **Lista de unsubscribe via List-Unsubscribe (RFC 8058)** com one-click POST (Gmail/Yahoo exigem desde fev/2024)
+- [ ] **Spam rate no Postmaster Tools < 0,10% e nunca atingir 0,30%** (exigência das diretrizes de remetente do Google/Gmail: "Keep spam rates ... below 0.10% and avoid ever reaching ... 0.30%"; conferido em 2026-12-12: https://support.google.com/a/answer/81126 — o valor não vem do M3AAWG). Bounce rate < 2% é regra de bolso de provedores de e-mail, sem fonte primária conferida
+- [ ] **Lista de unsubscribe via List-Unsubscribe (RFC 8058)** com one-click POST (Gmail: mensagens de marketing e assinadas devem suportar one-click para quem envia mais de 5.000 mensagens/dia ao Gmail, com requisitos em vigor desde 2024-02-01 conforme a página do Google; Yahoo alinhou-se) (conferido em 2026-12-12: https://support.google.com/a/answer/81126)
+- [ ] **Requisitos do Microsoft Outlook (consumer: outlook.com, hotmail.com, live.com) para quem envia > 5.000 e-mails/dia:** SPF e DKIM passando, DMARC com no mínimo `p=none` e alinhamento com SPF ou DKIM (de preferência ambos); a partir de 2025-05-05 a Microsoft passou a rotear mensagens de domínios não conformes para Junk, com rejeição (erro 550 5.7.515) prevista para etapa posterior — Safe Senders não contorna (conferido em 2026-12-12: https://techcommunity.microsoft.com/blog/microsoftdefenderforoffice365blog/strengthening-email-ecosystem-outlook%E2%80%99s-new-requirements-for-high%E2%80%90volume-senders/4399730)
 - [ ] **Aquecimento (warm-up) de IP** em envios novos — começar com volumes baixos e escalar 2x/dia
 - [ ] **Feedback Loops (FBL)** registrados com Yahoo, Hotmail, AOL, Comcast para processar complaints
 - [ ] **ARC (RFC 8617)** considerado para forwarders/mailing lists que quebram SPF/DKIM
@@ -52,7 +55,7 @@
 
 ### Princípio operacional
 
-**API Gateway é o ponto único de controle de identidade, throttling, observabilidade e contrato.** Sem ele, autenticação vira sopa de boilerplate em cada serviço e rate limit vira sugestão. Versionamento e deprecação não são "boa prática" — são contrato com clientes que pode quebrar negócio se mal gerenciado. Regra de Stripe/Twilio: anúncio de deprecação 6-12 meses antes do sunset, com endpoint `/deprecation` headers (RFC 8594 Sunset header).
+**API Gateway é o ponto único de controle de identidade, throttling, observabilidade e contrato.** Sem ele, autenticação vira sopa de boilerplate em cada serviço e rate limit vira sugestão. Versionamento e deprecação não são "boa prática" — são contrato com clientes que pode quebrar negócio se mal gerenciado. Prática de mercado (Stripe/Twilio/GitHub; janela exata varia e não é norma): anunciar a deprecação com 6-12 meses de antecedência antes do sunset, sinalizada por headers HTTP: `Deprecation` (RFC 9745, março de 2025: indica que o recurso está ou será deprecado e a data) e `Sunset` (RFC 8594: quando o recurso deixará de responder), mais um link `deprecation` para a documentação de migração (conferido em 2026-12-12: https://www.rfc-editor.org/rfc/rfc9745.html).
 
 ### Checks operacionais
 
@@ -65,7 +68,7 @@
 - [ ] **HTTP 429 com `Retry-After`** em throttling — clientes bem comportados respeitam
 - [ ] **Versionamento explícito** via URL (`/v1/`, `/v2/`) ou header (`Accept: application/vnd.api+json;version=2`) — escolher 1 e seguir
 - [ ] **Breaking change policy documentada** publicamente (changelog, migration guides, semver para SDKs)
-- [ ] **Deprecation header (RFC 8594)** + `Sunset` header retornados em endpoints obsoletos
+- [ ] **`Deprecation` header (RFC 9745)** + **`Sunset` header (RFC 8594)** + link de migração retornados em endpoints obsoletos
 - [ ] **Janela mínima de deprecação 6-12 meses** antes do sunset definitivo (Stripe, Twilio, GitHub)
 - [ ] **OpenAPI/Swagger spec** versionado em git, com lint (Spectral) em CI
 - [ ] **Schema validation** no gateway (rejeita request malformado antes de bater no upstream)
@@ -138,7 +141,7 @@
 
 ### Princípio operacional
 
-**Notificação é canal de alto custo de reputação e baixo custo de envio — assimetria perigosa.** Push (FCM/APNS) tem custo zero mas usuário desinstala se abusar; SMS tem custo real e é vetor preferido de fraude (pumping, premium SMS); email orquestrado herda problema de deliverability mas amplifica em throughput. Compliance: LGPD/GDPR exigem opt-in granular + unsubscribe em 1 clique (CAN-SPAM nos EUA). Twilio Verify/Authy + SHAKEN/STIR atacam fraude de caller ID no SMS/voz.
+**Notificação é canal de alto custo de reputação e baixo custo de envio — assimetria perigosa.** Push (FCM/APNS) tem custo zero mas usuário desinstala se abusar; SMS tem custo real e é vetor preferido de fraude (pumping, premium SMS); email orquestrado herda problema de deliverability mas amplifica em throughput. Compliance: LGPD/GDPR exigem base legal documentada (consentimento granular quando for essa a base) e canal de opt-out. Nos EUA, **CAN-SPAM regula e-mail comercial** (o guia da FTC o define como "electronic mail message the primary purpose of which is the commercial advertisement or promotion"; conferido em 2026-12-12: https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business) e **SMS/texto cai sob o TCPA**, em que a FCC entende que "texts are included in the term 'call'" (conferido em 2026-12-12: https://www.govinfo.gov/content/pkg/FR-2024-01-26/html/2023-28832.htm): exige consentimento prévio (por escrito para marketing) e opt-out. Twilio Verify (o Authy API está em End of Support e fechado a novos clientes; use Verify v2) e SHAKEN/STIR atacam fraude de OTP e de caller ID (SMS/voz).
 
 ### Checks operacionais
 
@@ -146,7 +149,7 @@
 - [ ] **Unsubscribe em 1 clique** (RFC 8058 List-Unsubscribe-Post + link na web sem login)
 - [ ] **Transacional separado de marketing** em domínios/subusers distintos (não derrubar reputação de notificação crítica)
 - [ ] **Tokens FCM/APNS armazenados com user_id + device_id + data_atualizacao** — limpar tokens > 60 dias inativos
-- [ ] **Tratamento de bounces** (`Unregistered`, `InvalidRegistration` no FCM; APNS `Unregistered`) — remover imediatamente
+- [ ] **Tratamento de bounces** (FCM HTTP v1: `UNREGISTERED`, HTTP 404 — token inválido, remover imediatamente — e `INVALID_ARGUMENT` para token malformado; `InvalidRegistration` e `NotRegistered` são nomes da API legada, descontinuada; APNS: `Unregistered`/410) (conferido em 2026-12-12: https://firebase.google.com/docs/reference/fcm/rest/v1/ErrorCode)
 - [ ] **APNS via JWT (token-based) com chave .p8** — não usar certificados .p12 legados
 - [ ] **Push payload ≤ 4KB (APNS) / 4KB (FCM)** — não enviar dados sensíveis (apenas IDs para fetch posterior)
 - [ ] **Silent push (content-available)** com rate limit por dispositivo — APNS pune throttling agressivo
@@ -155,19 +158,19 @@
 - [ ] **SHAKEN/STIR** para chamadas de voz (FCC obrigatório nos EUA desde 2021) — Twilio Voice Insights
 - [ ] **Anti SMS pumping** — geo-block destinos suspeitos, captcha em cadastro, monitor de country code anômalo
 - [ ] **Velocity check** — N msgs/usuário/dia por canal; bloquear acima de threshold
-- [ ] **Verify API (Twilio/Authy)** para OTP em vez de envio direto — economiza e bloqueia fraude
+- [ ] **Twilio Verify v2** (ou equivalente) para OTP em vez de envio direto — traz Fraud Guard e bloqueio de prefixos suspeitos (o Authy API está em End of Support: conferido em 2026-12-12: https://www.twilio.com/docs/verify/authy-vs-verify)
 - [ ] **Email orquestrado via provider** (SendGrid, Postmark, SES, Mailgun) — não SMTP próprio sem reputação
 - [ ] **Subusers/IPs separados por tipo de envio** (notificação ≠ newsletter ≠ password reset)
 - [ ] **Preference center** acessível ao usuário (escolhe frequência, canais, categorias)
 - [ ] **Audit log de envios** (quem disparou, payload, destinatário, status) por N dias para compliance
-- [ ] **Conformidade LGPD/GDPR/CAN-SPAM** — base legal documentada (consentimento, execução de contrato, legítimo interesse)
-- [ ] **Quiet hours respeitadas** (não enviar push entre 22h-8h locais sem justificativa) — política de Apple/Google
+- [ ] **Conformidade LGPD/GDPR** (e, por canal, CAN-SPAM para e-mail e TCPA para SMS nos EUA) — base legal documentada (consentimento, execução de contrato, legítimo interesse)
+- [ ] **Quiet hours respeitadas** (não enviar push entre 22h-8h locais sem justificativa) — boa prática de UX; a atribuição a "política de Apple/Google" não foi encontrada em fonte oficial (sem fonte). Para SMS de marketing nos EUA existe restrição de horário (em geral 8h-21h no fuso do destinatário; regra citada de memória, não reconferida em fonte primária nesta rodada)
 
 ### Antipadrões críticos
 
 - Reutilizar mesmo token FCM/APNS após reinstalação do app — envia para device antigo (silently fail ou pior)
 - Enviar push com `Title: Test 123` em produção — vaza para usuários reais
-- SMS para sair da lista pago pelo destinatário (toll number) — ilegal CAN-SPAM/LGPD
+- Exigir que o destinatário pague (número premium/toll) para sair da lista de SMS — contraria o princípio de facilidade de revogação do consentimento da LGPD e as regras de opt-out de SMS (TCPA/CTIA; detalhe não reconferido). CAN-SPAM não se aplica: é só e-mail
 - "Welcome series" 5 emails em 24h após cadastro — gatilho garantido de spam complaint
 - Confiar só em throttle do provider — atacante explode quota em minutos
 - Webhook de bounce não processado — lista vai apodrecendo
@@ -191,8 +194,8 @@
 - [ ] **ImageMagick policy.xml restritivo** — desabilitar coders perigosos (`MSL`, `URL`, `EPHEMERAL`, `MVG`, `HTTPS`, `HTTP`, `FTP`, `TEXT`, `SHOW`, `WIN`, `PLT`, `LABEL`, `PS`, `PS2`, `PS3`, `EPS`, `PDF`, `XPS`)
 - [ ] **Atualizar ImageMagick/GraphicsMagick** para versão pós-ImageTragick (≥ 6.9.3-10 / 7.x) — CVE-2016-3714 e sucessores
 - [ ] **Considerar libvips em vez de ImageMagick** — menos surface area, mais performático, sem histórico CVE comparável
-- [ ] **ffmpeg em sandbox** (firejail, seccomp, container sem network) — bloquear SSRF via HLS/M3U8
-- [ ] **ffmpeg sem protocolos perigosos** — `-protocol_whitelist file,crypto,data,http,https` explícito (default permite tudo)
+- [ ] **ffmpeg em sandbox** (firejail, seccomp, container sem network e sem acesso ao filesystem do host, usuário sem privilégios) — bloquear SSRF e leitura de arquivos via HLS/M3U8
+- [ ] **Não aceitar de usuário formatos que referenciam outros recursos** (HLS `.m3u8`, DASH `.mpd`, `concat`/ffconcat, legendas externas) e **forçar o formato de entrada** (`-f mp4` etc.) após validar os magic bytes. A documentação do ffmpeg diz que "All protocols are allowed by default" em `protocol_whitelist` (conferido em 2026-12-12: https://ffmpeg.org/ffmpeg-protocols.html), mas **`-protocol_whitelist file,crypto,data,http,https` NÃO é seguro para entrada não confiável**: `file` permite ler arquivos locais (playlist apontando para `file:///...`) e `http/https` permitem SSRF para rede interna e metadata de cloud. Para entrada não confiável: alimentar por `pipe:`/stdin (`-protocol_whitelist pipe`) ou por arquivo local num diretório temporário isolado, sem http(s) no ffmpeg; se precisar importar por URL, baixe você mesmo com validação anti-SSRF (resolver DNS, bloquear IP privado/loopback/link-local/metadata, desligar redirects) e processe o arquivo baixado como entrada local. Opções de apoio documentadas: concat `safe=1` (padrão) rejeita caminhos com protocolo e `extension_picky`/`allowed_extensions` limitam extensões no HLS (conferido em 2026-12-12: https://ffmpeg.org/ffmpeg-formats.html), mas a documentação não as apresenta como controles de segurança
 - [ ] **Limite de tamanho de input** (max bytes, max dimensões, max duração de vídeo)
 - [ ] **Limite de tempo de processamento** (timeout duro 30-60s) — decompression bomb (zip bomb equivalente em imagem)
 - [ ] **Pixel bomb prevention** — rejeitar imagens com width × height > limite (ex: > 50 megapixels)
@@ -212,7 +215,7 @@
 
 - Aceitar arquivo "porque a extensão é .jpg" — magic bytes contam, extensão é dica
 - Rodar ImageMagick com policy.xml default (ImageTragick ainda explorável em delegates)
-- ffmpeg com `-i userinput.m3u8` sem `protocol_whitelist` — SSRF para metadata service da AWS
+- ffmpeg com `-i userinput.m3u8` sem restringir protocolos e sem sandbox de rede — SSRF para metadata service da AWS e leitura de arquivos locais (e atenção: uma whitelist com `file,http,https` ainda deixa os dois vetores abertos)
 - Não strippar EXIF de foto de usuário — vaza GPS de casa/escritório em rede social
 - Servir SVG de usuário com `Content-Type: image/svg+xml` mesma origem — XSS por design
 - Processamento síncrono no request HTTP — DoS trivial com arquivo de 100MB
@@ -228,11 +231,13 @@
 ### Ouro (RFCs e specs oficiais)
 - **RFC 7208** — Sender Policy Framework (SPF)
 - **RFC 6376** — DomainKeys Identified Mail (DKIM)
-- **RFC 7489** — Domain-based Message Authentication, Reporting and Conformance (DMARC)
+- **RFC 9989** — DMARC (Proposed Standard, 2026-05; obsoleta o RFC 7489 e o RFC 9091). Os RFCs 7489/9091 continuam citados em material antigo
 - **RFC 8463** — A New Cryptographic Signature Method for DKIM (Ed25519)
 - **RFC 8617** — Authenticated Received Chain (ARC)
 - **RFC 8058** — One-Click List-Unsubscribe
 - **RFC 8594** — Sunset HTTP Header Field
+- **RFC 9745** — The Deprecation HTTP Response Header Field
+- **RFC 8301** — Cryptographic Algorithm and Key Usage Update to DKIM (RSA ≥ 1024, recomendado 2048)
 - **RFC 6455** — The WebSocket Protocol
 - **RFC 8446** — TLS 1.3
 - **BIMI Group Specification** (bimigroup.org / authindicators.github.io)
@@ -249,8 +254,8 @@
 - **Kong Gateway** docs + plugin hub (rate-limiting, oauth2, jwt)
 - **Apigee** API Management Best Practices
 - **Stripe API versioning** + GitHub API deprecation policy
-- **OWASP REST Security Cheat Sheet**, **OWASP WebSocket Security Cheat Sheet**, **OWASP Mass Notification Cheat Sheet**
-- **OWASP File Upload Cheat Sheet**, **OWASP SVG Security**
+- **OWASP REST Security Cheat Sheet**, **OWASP WebSocket Security Cheat Sheet**, **OWASP Webhook Security Cheat Sheet** (existem; conferido em 2026-12-12: https://cheatsheetseries.owasp.org/). "OWASP Mass Notification Cheat Sheet" e "OWASP SVG Security" **não existem** no índice do OWASP Cheat Sheet Series e foram removidos
+- **OWASP File Upload Cheat Sheet**
 - **FCM Documentation** (firebase.google.com)
 - **APNS Documentation** (developer.apple.com — Sending Notification Requests)
 - **Twilio docs** — Anti-Fraud, SHAKEN/STIR, Verify API, Messaging Compliance (10DLC, toll-free verification)
@@ -274,13 +279,13 @@
 | SPF limita a 10 DNS lookups | RFC 7208 §4.6.4, M3AAWG BCP, Google Postmaster | Ouro |
 | WebSocket NÃO segue Same-Origin Policy por padrão — Origin check no servidor é obrigatório | RFC 6455, OWASP WebSocket Cheat Sheet, MDN Web Docs, Christian Schneider (CSWSH) | Ouro |
 | ImageMagick policy.xml deve desabilitar coders MSL/URL/EPHEMERAL/MVG/HTTPS após ImageTragick | ImageMagick security advisory oficial, CVE-2016-3714, Tavis Ormandy análise | Ouro |
-| Deprecation de API com janela de 6-12 meses + Sunset header é norma | RFC 8594, Stripe API changelog, GitHub API deprecation policy, Twilio | Prata convergente |
+| Sinalizar deprecação com `Deprecation` (RFC 9745) + `Sunset` (RFC 8594); janela de 6-12 meses é prática, não norma | RFC 9745 e RFC 8594 (Ouro para os headers), Stripe API changelog, GitHub API deprecation policy, Twilio (Prata para a janela) | Ouro (headers) / Prata (janela) |
 | EXIF strip por default em uploads de usuário (privacy) | EFF, Mozilla, Twitter/X Engineering (faz por default), Facebook (faz por default) | Prata convergente |
-| Gmail/Yahoo exigem one-click List-Unsubscribe (RFC 8058) desde fev/2024 | Google Gmail Sender Guidelines, Yahoo Sender Best Practices, M3AAWG | Ouro |
+| Gmail exige one-click List-Unsubscribe (RFC 8058) para remetentes > 5.000 msgs/dia (requisitos em vigor desde 2024-02-01 na página do Google); Yahoo alinhado; Microsoft Outlook passou a exigir SPF/DKIM/DMARC (p=none no mínimo) para > 5.000 e-mails/dia a partir de 2025-05-05 | Google Email sender guidelines e Microsoft Tech Community (conferidos); Yahoo e M3AAWG não reconferidos | Ouro para Google/Microsoft (docs oficiais do próprio provedor) |
 | SHAKEN/STIR obrigatório para tráfego de voz nos EUA (FCC) desde jun/2021 | FCC ruling, Twilio docs, TransNexus whitepapers | Ouro |
-| ffmpeg precisa de `-protocol_whitelist` para mitigar SSRF via HLS | ffmpeg security advisory, HackerOne reports (Facebook, Vimeo), Paul Cher análise | Ouro |
+| Whitelist de protocolos do ffmpeg sozinha não protege entrada não confiável; é preciso rejeitar playlists/concat, forçar formato e isolar em sandbox sem rede | docs ffmpeg (protocol_whitelist, concat `safe`, HLS `allowed_extensions`; conferidas), relatos públicos de HackerOne (Facebook, Vimeo; não reconferidos nesta rodada) | Prata (as opções existem na doc oficial; a eficácia como mitigação não tem fonte primária conferida) |
 | Push payload APNS/FCM ≤ 4KB | Apple APNS docs, Firebase FCM docs, multiple SDK implementações | Ouro |
-| SMS pumping é vetor financeiro real (geo-block obrigatório) | Twilio Anti-Fraud Toolkit, CFCA telecom fraud report, casos públicos (Booking, Authy) | Prata convergente |
+| SMS pumping (artificially inflated traffic) é vetor financeiro real; geo-block/limites de destino são mitigação comum | Twilio Support ("SMS traffic pumping": https://support.twilio.com/hc/en-us/articles/8360406023067) e blog Twilio, Vonage. Os casos nomeados "Booking" e "Authy" não foram confirmados em nenhuma fonte e foram removidos; "CFCA telecom fraud report" não foi reconferido | Prata (docs de vendor; sem norma) |
 
 ## Status
 
@@ -288,6 +293,7 @@
 - [x] Nível 2 (hierarquia de fontes Ouro/Prata/Bronze) aplicado
 - [x] Nível 3 (triangulação) executado em 11 claims críticos
 - [x] Nível 6 (síntese operacional: checks + antipadrões + fontes) entregue
+- [x] Correções pontuais de 2026-12-12 (RFC 9745/8594, DMARC RFC 9989, DKIM RFC 8301, TCPA vs CAN-SPAM, FCM v1, ffmpeg, Microsoft Outlook, fontes inexistentes) conferidas
 - [ ] Nível 4 (escavação sistêmica de cada CVE, changelog vendor, GameDay) — deferido para `references/` da skill
 - [ ] Nível 5 (busca por ausência de evidência por subdomínio) — parcialmente coberto via antipadrões; deferido
-- [ ] Nível 7 (monitoramento contínuo de CVEs ImageMagick/ffmpeg + mudanças Gmail/Yahoo sender guidelines) — definir em `08-monitoramento.md` da skill
+- [ ] Nível 7 (monitoramento contínuo de CVEs ImageMagick/ffmpeg + mudanças Gmail/Yahoo/Microsoft sender guidelines) — não há arquivo de monitoramento; acompanhamento manual. LGPD está em `references/lgpd.md`

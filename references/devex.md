@@ -13,12 +13,12 @@ Duas frentes:
 ## O que procurar no código (sinais concretos)
 
 **CI/CD (`.github/workflows/*.yml`, `.gitlab-ci.yml`, `.circleci/config.yml`, `azure-pipelines.yml`):**
-- `on: pull_request_target` combinado com `actions/checkout` do código do PR (`ref: ${{ github.event.pull_request.head.sha }}`) → código do atacante roda com secrets.
+- `on: pull_request_target` combinado com `actions/checkout` do código do PR (`ref: ${{ github.event.pull_request.head.sha }}`) → código do atacante roda com secrets. Fatos: esse gatilho executa no contexto do repositório base (branch padrão), com `GITHUB_TOKEN` de leitura e escrita e acesso aos secrets, mesmo quando o PR vem de fork público; o perigo é fazer checkout/executar o código não confiável do PR dentro dele (`npm install` já basta). Mesmo sem secrets, o token de escrita fica na memória do job. Mitigação: usar `pull_request` quando não precisa de escrita/secrets, ou separar em `pull_request` + `workflow_run`, e `persist-credentials: false` no checkout. (fontes oficiais conferidas em 2026-12-12: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions , https://docs.github.com/en/actions/reference/security/secure-use , https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/)
 - `${{ github.event.issue.title }}`, `...pull_request.title`, `...head_ref`, `...comment.body` direto dentro de `run:` → workflow injection.
-- Ausência de bloco `permissions:` no topo (GITHUB_TOKEN pode ter escrita por padrão, conforme config do repo).
-- `uses: dono/acao@v1` ou `@main` em vez de SHA de 40 caracteres.
+- Ausência de bloco `permissions:` no topo. O que o `GITHUB_TOKEN` recebe sem esse bloco depende da configuração padrão da empresa/organização/repositório (Settings > Actions > General > Workflow permissions): **restrito** = só leitura de `contents` e `packages`; **permissivo** = leitura e escrita em tudo. Desde 2023-02-02 todo enterprise, organização e repositório pessoal **novo** nasce com o padrão restrito (somente leitura); organizações dentro de enterprise e repositórios dentro de organização herdam do pai; **os já existentes não foram alterados**, então repositórios/organizações antigos (ou os que um admin trocou para permissivo) podem ainda ter escrita por padrão. Ao declarar qualquer permissão no YAML, todas as não listadas viram `none`. Em `pull_request` vindo de fork o token é sempre somente leitura; em `pull_request_target` ele é de leitura e escrita. Como o auditor não vê a configuração do painel, tratar a ausência de `permissions:` como achado e a configuração real como VALIDAÇÃO HUMANA. (fontes oficiais conferidas em 2026-12-12: https://blog.github.com/changelog/2023-02-02-github-actions-updating-the-default-github_token-permissions-to-read-only/ , https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository , https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions)
+- `uses: dono/acao@v1` ou `@main` em vez de SHA de 40 caracteres (a documentação do GitHub recomenda fixar em SHA de commit do repositório original da action, não de fork; ela também menciona um lockfile de dependências de workflow que, nos repositórios que o adotarem, substitui o pin manual — fonte oficial conferida em 2026-12-12: https://docs.github.com/en/actions/reference/security/secure-use).
 - `echo $TOKEN`, `set -x`, `ACTIONS_STEP_DEBUG: true`, `printenv`, `env | sort` → segredo no log.
-- Secrets de longa duração de cloud (`AWS_ACCESS_KEY_ID`) em vez de OIDC (`id-token: write` + role).
+- Secrets de longa duração de cloud (`AWS_ACCESS_KEY_ID`) em vez de OIDC (`id-token: write` + role). No OIDC o GitHub emite um token JWT por job e a nuvem o troca por credencial de curta duração; a **condição de confiança da role** precisa casar a claim `sub` (repositório, environment, branch) — trust policy aberta demais (`repo:org/*` ou sem `sub`) deixa qualquer repositório assumir a role. Repositórios criados após 2026-07-15 usam um formato de `sub` imutável (com IDs de dono e repositório) — conferir a trust policy ao migrar. (fonte oficial conferida em 2026-12-12: https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/about-security-hardening-with-openid-connect ; o requisito `id-token: write` não aparece nessa página — está nos guias por nuvem, [conferir na fonte oficial])
 - Runner self-hosted em repositório público ou compartilhado entre projetos sensíveis.
 - Deploy sem `environment:` com required reviewers.
 - `.github/dependabot.yml` / `renovate.json` sem ecossistema `github-actions`.
@@ -40,7 +40,7 @@ Duas frentes:
 | CRÍTICO | `pull_request_target` fazendo checkout/execução do código do PR |
 | CRÍTICO | Fork PR rodando workflow com acesso a secrets |
 | CRÍTICO | Workflow injection (`${{ github.event.* }}` interpolado em `run:`) |
-| ALTO | Sem `permissions:` explícito (token com escrita por padrão) |
+| ALTO | Sem `permissions:` explícito em repositório/organização cujo padrão é permissivo (token com escrita). MÉDIO se o padrão for restrito (aí o risco é menor, mas o menor privilégio por job continua faltando). Padrão real = VALIDAÇÃO HUMANA |
 | ALTO | Sem required reviewers / branch protection em `main` |
 | ALTO | Action de terceiro sem pin de SHA (tag pode ser reescrita) |
 | ALTO | Deploy manual via SSH sem trilha de auditoria / segredo circulando em chat |
@@ -100,7 +100,7 @@ jobs:
 ## Fontes
 
 - Estudo-base 07 — domínio DevEx (checks operacionais e antipadrões); triangulação: pre-commit rápido, ADRs, security.txt (RFC 9116)
-- GitHub Docs — Security hardening for GitHub Actions; "Keeping your GitHub Actions and workflows secure" (GitHub Security Lab, pull_request_target)
+- GitHub Docs — Security hardening / Secure use reference (https://docs.github.com/en/actions/reference/security/secure-use); Workflow syntax `permissions`; Managing GitHub Actions settings (workflow permissions); Changelog 2023-02-02 (token somente leitura por padrão); OIDC (about-security-hardening-with-openid-connect); GitHub Security Lab "Preventing pwn requests" (pull_request_target) — todos conferidos em 2026-12-12
 - OpenSSF Scorecard; SLSA framework (slsa.dev); sigstore/cosign
 - RFC 9116 (security.txt)
 - Backstage docs; Stripe/Spotify/GitHub Engineering blogs (DevEx, ADRs, golden path)

@@ -19,14 +19,19 @@ VULNERAVEL    CRÍTICO  preco
 VULNERAVEL    CRÍTICO  troca_de_produto
 VULNERAVEL    CRÍTICO  cupom_falso
 VULNERAVEL    CRÍTICO  cupom_repetido
+VULNERAVEL    CRÍTICO  cupom_reuso
 VULNERAVEL    CRÍTICO  cupom_corrida
 VULNERAVEL    CRÍTICO  injecao
 VULNERAVEL    ALTO     limite_de_tentativas
+VULNERAVEL    CRÍTICO  pagina_de_obrigado
+VULNERAVEL    CRÍTICO  webhook_falso
+VULNERAVEL    CRÍTICO  webhook_repetido
+VULNERAVEL    CRÍTICO  idor
 
-Relatório: …/relatorio-seguranca-modo-c/resultado-modo-c.md
+Relatório: …/auditorias-de-seguranca/meu-app/modo-c/resultado-modo-c.md
 ```
 
-*This is a real run against a deliberately vulnerable local test server built for this check. The same run against a hardened version returned `PROTEGIDO` on all 7 tests, and pointing it at a production address returned `⛔ BLOQUEADO`.*
+*Real run against the training shop that ships with the skill (`testes/loja-de-treino.py`), vulnerable on purpose. Against its hardened twin all 12 tests return `PROTEGIDO`; with the shop switched off they return `NAO_TESTADO` (never "protected"); a production address returns `⛔ BLOQUEADO`.*
 
 ## Install
 
@@ -57,8 +62,8 @@ Open Claude Code inside your project folder and ask in plain words:
 | You say | Mode | What you get |
 |---|---|---|
 | *"I'm about to build a checkout with coupons and collect CPF. Plan the security."* | **A — Planning** | `SECURITY-DESIGN.md`: the risks, the decisions to make before writing code, and the LGPD legal basis |
-| *"Run a paranoid security review before I deploy."* | **B — Review** | 6 auditors read the code in parallel and write `report.md`, sorted by severity, plus `PLANO-IMPLEMENTACAO.md`, a step-by-step plan for whoever does the fixes |
-| *"Can someone change the price at checkout? Test it on my staging."* | **C — Real attack** | Proof: which of the 7 attacks got through, with masked evidence, in `relatorio-seguranca-modo-c/` |
+| *"Run a paranoid security review before I deploy."* | **B — Review** | 6 auditors read the code in parallel, an independent checker re-reads every finding to knock out false alarms, and you get `report.md`, sorted by severity, plus `PLANO-IMPLEMENTACAO.md`, a step-by-step plan for whoever does the fixes |
+| *"Can someone change the price at checkout? Test it on my staging."* | **C — Real attack** | Proof: which of the 12 attacks got through, with masked evidence, in the audit folder (outside your project) |
 | *"Is any API key of mine exposed?"* | **C — Keys** | List of keys found in the code, in the git history and in the published site, always masked (`sk_live_****p7dc`) |
 
 The skill **never fixes anything**. It delivers the diagnosis and the plan, and the fixes happen in a separate session with your approval. One wrong security fix can log every user out or break the payment integration.
@@ -70,13 +75,20 @@ The skill **never fixes anything**. It delivers the diagnosis and the plan, and 
 | `preco` | Sends price 1 / 0.01 / 0 / -1 and quantity -1 / 0 / 0.5 | The server accepts it and the total drops |
 | `troca_de_produto` | Sends a cheap product's ID in the order for the expensive one | The expensive product comes out at the cheap price |
 | `cupom_falso` | Applies made-up coupons | A discount is applied |
-| `cupom_repetido` | Applies the same valid coupon N times | The total drops again on each repeat |
+| `cupom_repetido` | Applies the same valid coupon N times to one cart | The total drops again on each repeat |
+| `cupom_reuso` | Uses a single-use coupon on orders placed one after another | More orders are accepted than the limit |
 | `cupom_corrida` | Fires 20 orders in the same instant with a single-use coupon | More orders are accepted than the limit |
-| `injecao` | Script (XSS), SQL and NoSQL in every form field | The script comes back unescaped, a database error leaks, or login works without the password |
-| `limite_de_tentativas` | 30 wrong passwords in a row | Nothing blocks |
-| `procurar-chaves-expostas.py` | Reads code, `.env`, git history, the site's `.js` files and `.map` files, and tries `/.env` | A secret key is reachable |
+| `injecao` | Script (XSS), SQL (error-based and blind) and NoSQL in fields, URL parameters and headers | The script comes back unescaped in a page, a new database error leaks, or login works without the password |
+| `limite_de_tentativas` | 30 wrong passwords in a row, then the same claiming another IP | Nothing blocks, or the block lifts when the attacker sends a fake `X-Forwarded-For` |
+| `pagina_de_obrigado` | Opens the thank-you page of an unpaid order with `?status=approved` | Access is granted |
+| `webhook_falso` | Sends a forged "payment approved" notice with a made-up signature | The order turns paid |
+| `webhook_repetido` | Re-sends a real notice captured in the gateway sandbox | The effect counts twice (access, credit, commission) |
+| `idor` | Opens your own record, then another test user's | The other user's data shows up |
+| `procurar-chaves-expostas.py` | Reads code, `.env` files sent to git, git history, the site's `.js` files (including the ones loaded later), `.map` files, and forgotten files like `/.env`, `/.git/HEAD`, `backup.sql` | A secret key is reachable |
 
-Verdicts: `VULNERAVEL` (proven), `SUSPEITO` (accepted something it should refuse; confirm in the dashboard), `PROTEGIDO`, `INCONCLUSIVO`. The script exits with code 1 when anything is vulnerable, so it can run in a staging CI.
+Before each attack the script sends a **control request** (a normal one). If the server is down, the test login expired or the path is wrong, the result is `NAO_TESTADO`, never `PROTEGIDO`.
+
+Verdicts: `VULNERAVEL` (proven), `SUSPEITO` (accepted something it should refuse; confirm in the dashboard), `PROTEGIDO` (attack tried and blocked), `NAO_TESTADO` (nothing proven), `INCONCLUSIVO`. Exit code 1 when anything is vulnerable, 3 when a test could not run, 0 only when everything ran and held, so it can run in a staging CI.
 
 ### Running Mode C yourself
 
@@ -92,7 +104,8 @@ python3 scripts/testar-ataques.py --modelo > ficha-de-teste.json
 python3 scripts/testar-ataques.py --ficha ficha-de-teste.json --simular
 
 # 3. Attack your test environment
-python3 scripts/testar-ataques.py --ficha ficha-de-teste.json --saida ~/my-app/relatorio-seguranca-modo-c
+export COOKIE_DE_TESTE='session=...'   # the test login stays out of the sheet
+python3 scripts/testar-ataques.py --ficha ficha-de-teste.json --saida ~/auditorias-de-seguranca/my-app/modo-c
 
 # 4. Look for exposed keys (read-only, safe on production)
 python3 scripts/procurar-chaves-expostas.py --pasta ~/my-app --site https://my-site.com
@@ -104,6 +117,8 @@ python3 scripts/procurar-chaves-expostas.py --pasta ~/my-app --site https://my-s
 - **Price unit:** if your API works in cents (Stripe, Mercado Pago), `preco_real` is `49700`, not `497`.
 - **`campo_total_resposta`** is the path to the total in the JSON response (`pedido.total`, `data.amount`). Without it, the price and coupon tests can only reach `SUSPEITO`.
 - **Race test:** put `{{N}}` in the body (`"pedido_ref": "corrida-{{N}}"`) so each of the 20 requests is a new order.
+- **`webhook_repetido`** needs a real notice copied from the gateway sandbox (exact body and signature header) and a `verificacao` address that shows the effect.
+- **`idor`** needs two test users: yours and another one, with the other user's e-mail as `marca_de_outro`.
 - **Hosted checkouts** (Hotmart, Kiwify, Stripe Checkout): the price lives on the platform. Test your route that *creates* the checkout session and the webhook that *grants access*.
 - **Login with CSRF token:** include a real session's cookie/header in `cabecalhos`.
 
@@ -112,11 +127,11 @@ Full protocol: [`references/testes-ativos.md`](references/testes-ativos.md).
 
 ## Safety rules built in
 
-- **Test environments only.** The script refuses any address that does not look like a test one (`localhost`, internal IP, or a name containing `staging`, `homolog`, `dev`, `test`, `preview`, `sandbox`, `qa`).
+- **Test environments only.** Without confirmation the script only attacks your own computer and your internal network. A published test environment needs you to confirm in the conversation that this exact address is *your* test environment (`--confirmo-teste <host>`): a name with "staging" proves nothing. It also refuses paths pointing to another site and does not follow redirects to another site.
 - **Production needs written permission.** Claude only passes `--autorizo-producao <exact-host>` after you authorize that address in the conversation and after it has explained in plain words what the test will cause: test orders, spent coupons and blocked test users.
 - **Only your own system.** It never attacks third-party sites or the payment platforms themselves, only your integration with them.
 - **Secrets are always masked**, in the terminal and in the reports.
-- **Nothing leaves your machine** in Modes A and B: the agents read local files. Mode C talks only to your test server and reads only the public files of your published site.
+- **The scripts send nothing anywhere else.** Modes A and B read local files; Mode C talks only to your test server and reads only the public files of your published site. Honest note: the code the agents read goes through the AI model provider of your Claude Code session, as in any conversation.
 
 ## What's inside
 
@@ -129,8 +144,10 @@ cybersecurity-hacker/
 │   ├── auditor-dados.md          #   OWASP code, dependencies, webhooks, queues, migrations, backups
 │   ├── auditor-interface.md      #   API gateway, rate limit, DNS/e-mail, uploads, real-time
 │   ├── auditor-produto.md        #   payments, coupons, analytics, admin panel, multi-tenancy
-│   └── auditor-conformidade.md   #   LGPD, infrastructure as code, CI/CD, AI/LLM security
-├── references/                   # 37 domain manuals: what to look for, severity, correct pattern
+│   ├── auditor-conformidade.md   #   LGPD, infrastructure as code, CI/CD, containers, AI/LLM security
+│   ├── verificador-de-achados.md #   independent second check of every finding
+│   └── regras-comuns-dos-auditores.md # shared rules and the JSON answer format
+├── references/                   # 38 domain manuals: what to look for, severity, correct pattern
 │   ├── README.md                 #   index by family
 │   ├── pagamentos.md             #   price tampering, coupons, race condition, Brazilian platforms
 │   ├── lgpd.md                   #   legal bases, data-subject rights, cookies, ANPD, infoproduct checklist
@@ -138,26 +155,26 @@ cybersecurity-hacker/
 │   ├── testes-ativos.md          #   Mode C protocol
 │   └── estudo-base/              #   original research the manuals were built from
 ├── scripts/
-│   ├── testar-ataques.py         # Mode C: the 7 attacks, with the test-environment lock
+│   ├── testar-ataques.py         # Mode C: the 12 attacks, with control request and test-environment lock
 │   ├── procurar-chaves-expostas.py  # Mode C: exposed keys in code, git history and site
 │   ├── detectar-stack.py         # Detects languages, frameworks, vendors and sensitive areas
 │   ├── dispatcher-agentes.py     # Builds the context package and the 6 auditor prompts
+│   ├── juntar-respostas-dos-auditores.py # Validates answers, merges duplicates, runs the second check
+│   ├── comum_achados.py          # Shared rules (severity, reading agent JSON, "same defect")
 │   └── gerar-plano-implementacao.py # Findings + Mode C result → report.md + plan
+├── testes/                       # Training shop with every attack planted + automatic tests
 ├── assets/                       # Templates for the report, the plan and SECURITY-DESIGN.md
 └── docs/imagens/                 # Images used by this README
 ```
 
-## What it generates in your project
+## What it generates
 
-| File | Created by |
+| Where | What |
 |---|---|
-| `SECURITY-DESIGN.md` | Mode A |
-| `report.md` and `PLANO-IMPLEMENTACAO.md` | Mode B (and Mode C, with a "CONFIRMADO POR ATAQUE" section) |
-| `.auditoria-seguranca/` | `dispatcher-agentes.py`: context package and auditor prompts |
-| `relatorio-seguranca-modo-c/resultado-modo-c.md` and `.json` | `testar-ataques.py` |
-| `relatorio-seguranca-modo-c/chaves.md` | `procurar-chaves-expostas.py` with `--saida` |
+| Your project | `SECURITY-DESIGN.md` (Mode A) |
+| `~/auditorias-de-seguranca/<project>/<date>/` | `report.md` and `PLANO-IMPLEMENTACAO.md` (Mode B, plus "CONFIRMADO POR ATAQUE" when Mode C ran), the context package, the auditor prompts and answers, the second check, and `modo-c/` with the attack results and `chaves.md` |
 
-These files are written in *your* project folder, never in the skill folder.
+The audit folder stays **outside your project** on purpose: it lists open holes and must not end up in a repository. Nothing is ever written in the skill folder.
 
 ## Limits
 
@@ -165,7 +182,8 @@ These files are written in *your* project folder, never in the skill folder.
 - **Stored XSS** (a comment that shows up for other users) is not proven by the automatic test. The manual step is in `references/testes-ativos.md`.
 - **Some manual items are marked "[conferir na fonte oficial]"**: ANPD resolution numbers and deadlines, and the exact webhook signature format of some platforms. The list is in `references/README.md`.
 - **LGPD guidance is technical, not legal advice.**
-- **Mode B** dispatches 6 parallel subagents, a Claude Code feature.
+- **Mode B** dispatches 6 parallel subagents plus the checkers of the second check, a Claude Code feature.
+- **Still manual in Mode C:** stored XSS, a refund that does not revoke access, and hosted checkouts (steps in `references/testes-ativos.md`).
 
 ## Author
 
@@ -194,14 +212,19 @@ VULNERAVEL    CRÍTICO  preco
 VULNERAVEL    CRÍTICO  troca_de_produto
 VULNERAVEL    CRÍTICO  cupom_falso
 VULNERAVEL    CRÍTICO  cupom_repetido
+VULNERAVEL    CRÍTICO  cupom_reuso
 VULNERAVEL    CRÍTICO  cupom_corrida
 VULNERAVEL    CRÍTICO  injecao
 VULNERAVEL    ALTO     limite_de_tentativas
+VULNERAVEL    CRÍTICO  pagina_de_obrigado
+VULNERAVEL    CRÍTICO  webhook_falso
+VULNERAVEL    CRÍTICO  webhook_repetido
+VULNERAVEL    CRÍTICO  idor
 
-Relatório: …/relatorio-seguranca-modo-c/resultado-modo-c.md
+Relatório: …/auditorias-de-seguranca/meu-app/modo-c/resultado-modo-c.md
 ```
 
-*Execução real contra um servidor de teste local, feito vulnerável de propósito para esta verificação. A mesma execução contra uma versão protegida deu `PROTEGIDO` nos 7 testes, e apontar para um endereço de produção deu `⛔ BLOQUEADO`.*
+*Execução real contra a loja de treino que vem com a skill (`testes/loja-de-treino.py`), vulnerável de propósito. Contra o gêmeo consertado, os 12 testes dão `PROTEGIDO`; com a loja desligada dão `NAO_TESTADO` (nunca "protegido"); e um endereço de produção dá `⛔ BLOQUEADO`.*
 
 ## Instalação
 
@@ -230,8 +253,8 @@ Abra o Claude Code dentro da pasta do seu projeto e peça com palavras comuns:
 | Você diz | Modo | O que recebe |
 |---|---|---|
 | *"Vou criar um checkout com cupom e coletar CPF. Planeja a segurança."* | **A — Planejamento** | `SECURITY-DESIGN.md`: os riscos, as decisões para tomar antes de programar e a base legal da LGPD |
-| *"Faz uma revisão paranóica de segurança antes de eu subir pra produção."* | **B — Revisão** | 6 auditores leem o código em paralelo e geram o `report.md`, em ordem de gravidade, e o `PLANO-IMPLEMENTACAO.md`, um passo a passo para quem for corrigir |
-| *"Dá pra mudar o preço no checkout? Testa no meu staging."* | **C — Ataque real** | A prova: quais dos 7 ataques passaram, com a evidência mascarada, em `relatorio-seguranca-modo-c/` |
+| *"Faz uma revisão paranóica de segurança antes de eu subir pra produção."* | **B — Revisão** | 6 auditores leem o código em paralelo, um verificador independente relê cada achado para derrubar alarme falso, e você recebe o `report.md`, em ordem de gravidade, e o `PLANO-IMPLEMENTACAO.md`, um passo a passo para quem for corrigir |
+| *"Dá pra mudar o preço no checkout? Testa no meu staging."* | **C — Ataque real** | A prova: quais dos 12 ataques passaram, com a evidência mascarada, na pasta da auditoria (fora do seu projeto) |
 | *"Tem alguma chave de API minha exposta?"* | **C — Chaves** | Lista das chaves achadas no código, no histórico do git e no site publicado, sempre mascaradas (`sk_live_****p7dc`) |
 
 A skill **nunca corrige nada**. Ela entrega o diagnóstico e o plano, e a correção acontece numa sessão separada, com a sua aprovação. Uma correção de segurança malfeita pode deslogar todos os clientes ou quebrar a integração de pagamento.
@@ -243,13 +266,20 @@ A skill **nunca corrige nada**. Ela entrega o diagnóstico e o plano, e a corre�
 | `preco` | Manda preço 1 / 0,01 / 0 / -1 e quantidade -1 / 0 / 0,5 | O servidor aceita e o total cai |
 | `troca_de_produto` | Manda o ID do produto barato no pedido do caro | O produto caro sai pelo preço do barato |
 | `cupom_falso` | Aplica cupons inventados | O desconto entra |
-| `cupom_repetido` | Aplica N vezes o mesmo cupom válido | O total cai de novo a cada repetição |
+| `cupom_repetido` | Aplica N vezes o mesmo cupom válido no carrinho | O total cai de novo a cada repetição |
+| `cupom_reuso` | Usa um cupom de uso único em pedidos feitos um depois do outro | Passam mais pedidos que o limite |
 | `cupom_corrida` | Dispara 20 pedidos no mesmo instante com um cupom de uso único | Passam mais pedidos que o limite |
-| `injecao` | Script (XSS), SQL e NoSQL em cada campo do formulário | O script volta sem ser neutralizado, um erro do banco vaza ou o login entra sem a senha |
-| `limite_de_tentativas` | 30 senhas erradas seguidas | Nada bloqueia |
-| `procurar-chaves-expostas.py` | Lê código, `.env`, histórico do git, os `.js` e os `.map` do site, e tenta abrir `/.env` | Uma chave secreta está acessível |
+| `injecao` | Script (XSS), SQL (com erro e cego) e NoSQL em campos, parâmetros do endereço e cabeçalhos | O script volta sem ser neutralizado numa página, um erro novo do banco vaza ou o login entra sem a senha |
+| `limite_de_tentativas` | 30 senhas erradas seguidas e, se bloquear, de novo dizendo ser outro IP | Nada bloqueia, ou o bloqueio cai quando o atacante manda um `X-Forwarded-For` falso |
+| `pagina_de_obrigado` | Abre a página de obrigado de um pedido não pago com `?status=approved` | O acesso é liberado |
+| `webhook_falso` | Manda um aviso de "pagamento aprovado" forjado, com assinatura inventada | O pedido vira pago |
+| `webhook_repetido` | Reenvia um aviso real capturado no sandbox do gateway | O efeito soma de novo (acesso, crédito, comissão) |
+| `idor` | Abre o seu próprio registro e depois o de outro usuário de teste | Aparece o dado do outro usuário |
+| `procurar-chaves-expostas.py` | Lê código, `.env` enviado ao git, histórico do git, os `.js` do site (inclusive os carregados depois), os `.map` e arquivos esquecidos como `/.env`, `/.git/HEAD` e `backup.sql` | Uma chave secreta está acessível |
 
-Resultados: `VULNERAVEL` (provado), `SUSPEITO` (aceitou algo que devia recusar; confirmar no painel), `PROTEGIDO`, `INCONCLUSIVO`. O script termina com código 1 quando algo está vulnerável, então dá para rodar na integração contínua do staging.
+Antes de cada ataque o script manda um **pedido de controle** (normal). Se o servidor está fora do ar, o login de teste venceu ou o caminho está errado, o resultado é `NAO_TESTADO`, nunca `PROTEGIDO`.
+
+Resultados: `VULNERAVEL` (provado), `SUSPEITO` (aceitou algo que devia recusar; confirmar no painel), `PROTEGIDO` (o ataque foi tentado e barrado), `NAO_TESTADO` (nada foi provado), `INCONCLUSIVO`. O script termina com código 1 quando algo está vulnerável, 3 quando algum teste não pôde rodar e 0 só quando tudo rodou e aguentou, então dá para rodar na integração contínua do staging.
 
 ### Rodando o Modo C você mesmo
 
@@ -265,7 +295,8 @@ python3 scripts/testar-ataques.py --modelo > ficha-de-teste.json
 python3 scripts/testar-ataques.py --ficha ficha-de-teste.json --simular
 
 # 3. Ataca o seu ambiente de teste
-python3 scripts/testar-ataques.py --ficha ficha-de-teste.json --saida ~/meu-app/relatorio-seguranca-modo-c
+export COOKIE_DE_TESTE='sessao=...'   # o login de teste não fica escrito na ficha
+python3 scripts/testar-ataques.py --ficha ficha-de-teste.json --saida ~/auditorias-de-seguranca/meu-app/modo-c
 
 # 4. Procura chaves expostas (só leitura, seguro em produção)
 python3 scripts/procurar-chaves-expostas.py --pasta ~/meu-app --site https://meu-site.com.br
@@ -277,6 +308,8 @@ python3 scripts/procurar-chaves-expostas.py --pasta ~/meu-app --site https://meu
 - **Unidade do preço:** se a sua API trabalha em centavos (Stripe, Mercado Pago), `preco_real` é `49700`, não `497`.
 - **`campo_total_resposta`** é o caminho do total na resposta JSON (`pedido.total`, `data.amount`). Sem ele, os testes de preço e cupom só chegam a `SUSPEITO`.
 - **Teste de corrida:** coloque `{{N}}` no corpo (`"pedido_ref": "corrida-{{N}}"`) para cada um dos 20 envios ser um pedido novo.
+- **`webhook_repetido`** precisa de um aviso real copiado do sandbox do gateway (corpo exato e cabeçalho de assinatura) e de um endereço de `verificacao` que mostre o efeito.
+- **`idor`** precisa de dois usuários de teste: o seu e outro, com o e-mail do outro como `marca_de_outro`.
 - **Checkout hospedado** (Hotmart, Kiwify, Stripe Checkout): o preço fica na plataforma. Teste a sua rota que *cria* a sessão de checkout e o webhook que *libera o acesso*.
 - **Login com token CSRF:** inclua o cookie ou cabeçalho de uma sessão real em `cabecalhos`.
 
@@ -285,11 +318,11 @@ Protocolo completo: [`references/testes-ativos.md`](references/testes-ativos.md)
 
 ## Travas de segurança
 
-- **Só ambiente de teste.** O script recusa qualquer endereço que não pareça de teste (`localhost`, IP interno, ou nome com `staging`, `homolog`, `dev`, `test`, `preview`, `sandbox`, `qa`).
+- **Só ambiente de teste.** Sem confirmação, o script só ataca o seu próprio computador e a sua rede interna. Um ambiente de teste publicado exige que você confirme na conversa que aquele endereço exato é o *seu* teste (`--confirmo-teste <endereço>`): um nome com "staging" não prova nada. Ele também recusa caminho que aponte para outro site e não segue redirecionamento para outro site.
 - **Produção só com autorização escrita.** O Claude só passa `--autorizo-producao <endereço-exato>` depois que você autoriza aquele endereço na conversa, e depois de explicar em palavras simples o que o teste vai causar: pedidos de teste, cupons gastos e usuários de teste bloqueados.
 - **Só o seu sistema.** Nunca ataca site de terceiros nem as próprias plataformas de pagamento, apenas a sua integração com elas.
 - **Segredos sempre mascarados**, no terminal e nos relatórios.
-- **Nada sai do seu computador** nos Modos A e B: os auditores leem arquivos locais. O Modo C conversa só com o seu servidor de teste e lê só os arquivos públicos do seu site publicado.
+- **Os scripts não mandam nada para fora.** Os Modos A e B leem arquivos locais; o Modo C conversa só com o seu servidor de teste e lê só os arquivos públicos do seu site publicado. Aviso honesto: o código que os auditores leem passa pelo provedor do modelo de IA da sua sessão do Claude Code, como em qualquer conversa.
 
 ## O que vem na skill
 
@@ -302,8 +335,10 @@ cybersecurity-hacker/
 │   ├── auditor-dados.md          #   código (OWASP), dependências, webhooks, filas, migrations, backups
 │   ├── auditor-interface.md      #   API gateway, limite de requisições, DNS/e-mail, uploads, tempo real
 │   ├── auditor-produto.md        #   pagamentos, cupons, analytics, painel admin, multi-tenancy
-│   └── auditor-conformidade.md   #   LGPD, infraestrutura como código, CI/CD, segurança de IA/LLM
-├── references/                   # 37 manuais por domínio: o que procurar, gravidade, padrão correto
+│   ├── auditor-conformidade.md   #   LGPD, infraestrutura como código, CI/CD, contêineres, segurança de IA/LLM
+│   ├── verificador-de-achados.md #   segunda conferência independente de cada achado
+│   └── regras-comuns-dos-auditores.md # regras comuns e formato JSON da resposta
+├── references/                   # 38 manuais por domínio: o que procurar, gravidade, padrão correto
 │   ├── README.md                 #   índice por família
 │   ├── pagamentos.md             #   preço adulterado, cupons, corrida, plataformas brasileiras
 │   ├── lgpd.md                   #   bases legais, direitos do titular, cookies, ANPD, checklist do infoprodutor
@@ -311,26 +346,26 @@ cybersecurity-hacker/
 │   ├── testes-ativos.md          #   protocolo do Modo C
 │   └── estudo-base/              #   pesquisa de origem dos manuais
 ├── scripts/
-│   ├── testar-ataques.py         # Modo C: os 7 ataques, com a trava de ambiente de teste
+│   ├── testar-ataques.py         # Modo C: os 12 ataques, com pedido de controle e trava de ambiente de teste
 │   ├── procurar-chaves-expostas.py  # Modo C: chaves expostas no código, no histórico do git e no site
 │   ├── detectar-stack.py         # Detecta linguagens, frameworks, fornecedores e áreas sensíveis
 │   ├── dispatcher-agentes.py     # Monta o pacote de contexto e os prompts dos 6 auditores
+│   ├── juntar-respostas-dos-auditores.py # Valida as respostas, funde duplicados, faz a segunda conferência
+│   ├── comum_achados.py          # Regras compartilhadas (gravidade, leitura do JSON, "mesmo defeito")
 │   └── gerar-plano-implementacao.py # Achados + resultado do Modo C → report.md + plano
+├── testes/                       # Loja de treino com cada golpe plantado + testes automáticos
 ├── assets/                       # Modelos do relatório, do plano e do SECURITY-DESIGN.md
 └── docs/imagens/                 # Imagens usadas por este README
 ```
 
-## O que ela gera no seu projeto
+## O que ela gera
 
-| Arquivo | Gerado por |
+| Onde | O quê |
 |---|---|
-| `SECURITY-DESIGN.md` | Modo A |
-| `report.md` e `PLANO-IMPLEMENTACAO.md` | Modo B (e Modo C, com a seção "CONFIRMADO POR ATAQUE") |
-| `.auditoria-seguranca/` | `dispatcher-agentes.py`: pacote de contexto e prompts dos auditores |
-| `relatorio-seguranca-modo-c/resultado-modo-c.md` e `.json` | `testar-ataques.py` |
-| `relatorio-seguranca-modo-c/chaves.md` | `procurar-chaves-expostas.py` com `--saida` |
+| Seu projeto | `SECURITY-DESIGN.md` (Modo A) |
+| `~/auditorias-de-seguranca/<projeto>/<data>/` | `report.md` e `PLANO-IMPLEMENTACAO.md` (Modo B, com "CONFIRMADO POR ATAQUE" quando o Modo C rodou), o pacote de contexto, os prompts e respostas dos auditores, a segunda conferência e `modo-c/` com o resultado dos ataques e o `chaves.md` |
 
-Esses arquivos são gravados na pasta do *seu* projeto, nunca na pasta da skill.
+A pasta da auditoria fica **fora do seu projeto** de propósito: ela lista falhas abertas e não pode acabar num repositório. Nada é gravado na pasta da skill.
 
 ## Limites
 
@@ -338,7 +373,8 @@ Esses arquivos são gravados na pasta do *seu* projeto, nunca na pasta da skill.
 - **XSS armazenado** (um comentário que aparece para outros usuários) não é provado pelo teste automático. O passo manual está em `references/testes-ativos.md`.
 - **Alguns itens dos manuais estão marcados "[conferir na fonte oficial]"**: números e prazos de resoluções da ANPD e o formato exato da assinatura de webhook de algumas plataformas. A lista está em `references/README.md`.
 - **A orientação de LGPD é técnica e não substitui um advogado.**
-- **O Modo B** dispara 6 subagentes em paralelo, um recurso do Claude Code.
+- **O Modo B** dispara 6 subagentes em paralelo e os verificadores da segunda conferência, um recurso do Claude Code.
+- **Ainda manual no Modo C:** XSS armazenado, reembolso que não revoga o acesso e checkout hospedado (passos em `references/testes-ativos.md`).
 
 ## Autor
 

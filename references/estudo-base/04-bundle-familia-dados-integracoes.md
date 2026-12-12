@@ -1,8 +1,10 @@
 # Estudo-base 04: Família Dados e Integrações
 
+**Última verificação: 2026-12-12 (correções pontuais; o restante reflete pesquisa de 2026-05)**
+
 **Domínios cobertos:** Storage de objetos, Filas e jobs, Webhooks, Migrations zero-downtime, Search (FTS + vector), ETL e Data Warehouse
-**Fontes consultadas:** AWS S3 Security Best Practices, GCS Security docs, Stripe Webhooks/Idempotency docs, Wikipedia (idempotência, exactly-once), Liquibase/Alembic/Flyway docs, pgvector README, Pinecone/Qdrant docs, OpenSearch/Elastic security guides, dbt Best Practices Guide, Data Mesh (Zhamak Dehghani), DAMA-DMBOK 2, OWASP API Security Top 10 (2023)
-**Tier predominante:** Ouro (docs oficiais de vendor + RFCs + livros canônicos) + Prata (Stripe blog, AWS Well-Architected, engineering blogs de referência)
+**Fontes consultadas:** AWS S3 Security Best Practices, GCS Security docs, Stripe Webhooks/Idempotency docs, Wikipedia (idempotência, exactly-once — fonte de apoio, tier Bronze), Liquibase/Alembic/Flyway docs, pgvector README, Pinecone/Qdrant docs, OpenSearch/Elastic security guides, dbt Best Practices Guide, Data Mesh (Zhamak Dehghani), DAMA-DMBOK 2, OWASP API Security Top 10 (2023)
+**Tier predominante:** Ouro (docs oficiais de vendor + RFCs) + Prata (livros canônicos, Stripe blog, AWS Well-Architected, engineering blogs de referência) + Bronze (Wikipedia e agregadores)
 
 ---
 
@@ -34,7 +36,7 @@
 - [ ] **Access logging** (server access logs S3 / Data Access logs GCS) escrito em bucket separado em outra conta/projeto
 - [ ] **CloudTrail data events / GCS Audit Logs** ativos para buckets sensíveis
 - [ ] **Presigned URLs** com expiração curta (≤ 15 min para download, ≤ 1h para upload) — nunca passar credencial pro cliente
-- [ ] **Presigned POST** com `Content-Length-Range` e `Content-Type` no policy — limita tamanho e tipo no servidor de storage, não na app
+- [ ] **Presigned POST** (S3 e GCS) com `content-length-range` e `Content-Type` na policy — limita tamanho e tipo no servidor de storage, não na app. **Cloudflare R2 NÃO suporta POST policy**: os presigned URLs do R2 cobrem apenas GET, HEAD, PUT e DELETE e "`POST` (multipart form uploads via HTML forms) is not currently supported" (conferido em 2026-12-12: https://developers.cloudflare.com/r2/api/s3/presigned-urls/). No R2 use presigned PUT e valide tamanho/tipo depois do upload (Worker de validação, evento de bucket + quarentena), pois o limite de tamanho não é imposto na assinatura
 - [ ] **Bucket cross-account / cross-project** revisado — Access Analyzer ativado (S3) / Policy Analyzer (GCS)
 - [ ] **CORS policy** mínima (origin específica, não `*`) e exposta só nos métodos necessários
 - [ ] **Cross-region replication (CRR)** para buckets críticos com versioning + delete marker replication desabilitado para evitar replicar exclusões
@@ -49,7 +51,7 @@
 ### Antipadrões críticos
 
 - Bucket público "porque o frontend precisa" — sempre dá pra resolver com signed URL ou CDN com Origin Access Control
-- Servir upload de cliente pelo backend (byte passa pela app) — desperdiça CPU/banda e cria timeout em arquivos grandes; usar presigned POST direto pro storage
+- Servir upload de cliente pelo backend (byte passa pela app) — desperdiça CPU/banda e cria timeout em arquivos grandes; usar presigned POST (S3/GCS) ou presigned PUT (S3/GCS/R2) direto pro storage
 - Presigned URL com expiração de 7 dias "pra simplificar" — vira credencial perpétua se vazar
 - Guardar imagens/PDFs no banco (BLOB) "porque é mais fácil" — explode IOPS e backup
 - Backups na mesma conta cloud que produção — comprometimento da conta = perda total (anti-padrão clássico de ransomware)
@@ -68,7 +70,7 @@
 ### Distinção fundamental (conhecimento tácito)
 
 - **At-most-once** (fire-and-forget) ≠ **at-least-once** (default da maioria) ≠ **effectively-once** (idempotência no consumidor + dedup).
-- **Idempotência** (Stripe, RFC 7231): aplicar a operação N vezes tem o mesmo efeito que aplicar 1 vez. Implementação canônica: **Idempotency-Key** header + tabela `idempotency_keys(key, request_hash, response, status, expires_at)` com TTL de 24h-7d.
+- **Idempotência** (Stripe; semântica de métodos HTTP idempotentes em RFC 9110 §9.2.2 — o RFC 9110 de 2022 substituiu o RFC 7231, que está obsoleto): aplicar a operação N vezes tem o mesmo efeito que aplicar 1 vez. Implementação canônica: **Idempotency-Key** header + tabela `idempotency_keys(key, request_hash, response, status, expires_at)` com TTL de 24h-7d.
 - **Dedup ID ≠ Idempotency Key.** Dedup ID do SQS FIFO é window de 5 min e dedupa no broker (mesmo body chega 2x → broker descarta). Idempotency Key é semântica de negócio (cobrar mesmo cartão 2x deve resultar em 1 cobrança, não 2, mesmo com bodies diferentes).
 - **DLQ (Dead Letter Queue)** = quarentena para mensagens que falharam N vezes (maxReceiveCount). Não é "lixeira" — é input pra investigação humana. Alerta obrigatório quando DLQ > 0.
 - **Visibility timeout / ack deadline** mal calibrado = mensagem reprocessada antes do consumidor terminar → duplicação. Regra: timeout ≥ P99(processamento) + margem 2x.
@@ -116,16 +118,16 @@
 
 ### Princípio operacional
 
-**Webhook é HTTP push de evento para URL do cliente. Você é o emissor → trate o endpoint do cliente como hostil (lento, intermitente, malicioso). O cliente é o receptor → trate o request como hostil (pode ser forjado, pode ser replay).** A referência canônica de design é o Stripe Webhooks: assinatura HMAC-SHA256 no header `Stripe-Signature` com timestamp, retries exponenciais por até 3 dias com tentativa máxima ~17 vezes, payload com `id` único pra dedup.
+**Webhook é HTTP push de evento para URL do cliente. Você é o emissor → trate o endpoint do cliente como hostil (lento, intermitente, malicioso). O cliente é o receptor → trate o request como hostil (pode ser forjado, pode ser replay).** A referência canônica de design é o Stripe Webhooks: assinatura HMAC-SHA256 no header `Stripe-Signature` com timestamp, retries exponenciais por até 3 dias em modo live (conferido em 2026-12-12: https://docs.stripe.com/webhooks#automatic-retries), payload com `id` único pra dedup.
 
 ### Distinção fundamental (conhecimento tácito)
 
 - **Webhook ≠ Polling ≠ WebSocket.** Webhook é HTTP unidirecional de servidor → servidor. Não use webhook se receptor não tem endpoint público estável.
 - **Assinatura HMAC** com secret compartilhado é o padrão — NÃO usar HTTPS sozinho como prova de origem (TLS prova canal, não emissor).
-- **Timestamp dentro do payload assinado** é obrigatório para prevenir replay attack. Stripe assina `timestamp.payload` e o receptor rejeita se timestamp > 5 min (configurável).
+- **Timestamp dentro do payload assinado** é obrigatório para prevenir replay attack. Stripe assina `timestamp.payload` e as bibliotecas oficiais rejeitam por padrão se a diferença > 5 min (tolerância configurável; nunca use tolerância 0, que desliga a checagem de recência) (conferido em 2026-12-12: https://docs.stripe.com/webhooks).
 - **mTLS** é alternativa enterprise — autentica ambos os lados via certificado; mais robusto que HMAC mas mais complexo.
 - **Webhook signing rotation** — secrets devem ter rotação periódica com janela de overlap (dois secrets ativos simultaneamente durante a rotação).
-- **Receptor deve responder 2xx em ≤ 5-30s** (Stripe usa 30s; muitas implementações usam 10s). Lógica pesada vai para fila assíncrona — o handler só valida assinatura, dedupa e enfileira.
+- **Receptor deve responder 2xx rapidamente, antes de qualquer lógica pesada** (a Stripe orienta isso mas não publica um número de segundos na página de webhooks; os valores 5-30s citados em outras implementações não foram conferidos em fonte oficial — defina o seu timeout e documente). Lógica pesada vai para fila assíncrona — o handler só valida assinatura, dedupa e enfileira.
 - **Idempotência no receptor** é obrigatória — emissor SEMPRE re-tenta em caso de timeout/5xx; mesmo evento pode chegar N vezes.
 
 ### Checks operacionais (lado EMISSOR)
@@ -135,7 +137,7 @@
 - [ ] **Per-endpoint secret** (não secret global) — cliente pode rotacionar sem afetar outros
 - [ ] **Endpoint de gestão de secrets** (UI + API) para rotação com janela de overlap
 - [ ] **Retry policy** com exponential backoff (ex: 1m, 5m, 30m, 2h, 5h, ...) por até 24-72h
-- [ ] **Cap de tentativas** explícito (Stripe: ~17 tentativas em 3 dias) — depois marca evento como `failed` e notifica dono
+- [ ] **Cap de tentativas/janela** explícito (Stripe: até 3 dias com atraso exponencial em live; o número exato de tentativas não é publicado — um "~17 tentativas" circula em blogs sem fonte oficial e foi removido) — depois marca evento como `failed` e notifica dono
 - [ ] **Circuit breaker** por endpoint — se cliente está com 100% de falha por X min, pausa entregas e notifica
 - [ ] **Timeout do receptor** explícito (5-30s) — após, considera falha e re-tenta
 - [ ] **Event ID único e estável** no payload (mesmo evento re-entregue tem mesmo ID — base da dedup do receptor)
@@ -151,7 +153,7 @@
 - [ ] **Validação HMAC em constant-time** (`hmac.compare_digest` em Python, `crypto.timingSafeEqual` em Node) — defesa contra timing attack
 - [ ] **Validação de timestamp** (rejeitar se `|now - timestamp| > 5 min`) — defesa contra replay
 - [ ] **Dedup por event_id** com tabela `processed_events(event_id PK, processed_at)` com TTL de 7-30 dias
-- [ ] **Resposta 2xx imediata** após validação+dedup+enqueue — processamento pesado vai para fila assíncrona
+- [ ] **Resposta 2xx imediata** após validação+dedup+enqueue — processamento pesado vai para fila assíncrona (a Stripe exige retornar 2xx antes de lógica complexa)
 - [ ] **Endpoint isolado** (subdomínio dedicado, rate limit próprio) — não compartilha pool com API normal
 - [ ] **Secret armazenado em secret manager** (Vault, AWS Secrets Manager) — nunca em código/env de imagem
 - [ ] **Logs de cada webhook recebido** (event_id, timestamp, signature_valid, processed) para auditoria
@@ -176,7 +178,7 @@
 
 ### Princípio operacional
 
-**Migration que toma lock exclusivo de tabela grande em produção = downtime garantido.** A regra: **toda mudança de schema que toca dados em produção deve ser backwards-compatible em pelo menos uma direção** — para permitir deploy progressivo (rolling deploy ou canary) onde versões antigas e novas do código convivem. O padrão de referência é **expand-contract** (também chamado *parallel change* ou *Branch by Abstraction*), formalizado por Pramod Sadalage e Scott Ambler em *Refactoring Databases* (2006).
+**Migration que toma lock exclusivo de tabela grande em produção = downtime garantido.** A regra: **toda mudança de schema que toca dados em produção deve ser backwards-compatible em pelo menos uma direção** — para permitir deploy progressivo (rolling deploy ou canary) onde versões antigas e novas do código convivem. O padrão de referência é **expand-contract** (também chamado *parallel change*: expandir a interface com a versão nova ao lado da antiga, migrar os clientes, contrair removendo a antiga — descrito por Danilo Sato, com crédito a Joshua Kerievsky, em martinfowler.com/bliki/ParallelChange.html; conferido em 2026-12-12). **Não é o mesmo que *Branch by Abstraction*:** este é um padrão distinto, que introduz uma camada de abstração (seam) entre clientes e fornecedor para trocar a implementação aos poucos; o ParallelChange pode ser usado como passo dentro dele, mas não são sinônimos. Para esquemas de banco, *Refactoring Databases* (Ambler e Sadalage, 2006) descreve a mesma ideia como "transition period" (atribuição ao livro não reconferida em 2026-12-12).
 
 ### Padrão expand-contract em 5 fases (rename de coluna)
 
@@ -250,7 +252,7 @@ Cada fase é um deploy separado. Nunca pular fases.
 - **Hybrid search** = full-text + vector com re-ranking (RRF — Reciprocal Rank Fusion, ou modelo cross-encoder). Estado da arte em RAG.
 - **HNSW vs IVFFlat (pgvector):** HNSW (Hierarchical Navigable Small World) — melhor recall, mais memória, build mais lento. IVFFlat — menos memória, build rápido, precisa `lists` calibrado (`sqrt(N)` é regra de bolso). Suportado em pgvector ≥ 0.5.
 - **Embedding model versionado** — trocar modelo invalida todos os vetores existentes. Versionar coluna (`embedding_v2`) ou índice paralelo.
-- **ACL no search:** três padrões — (a) **filter at query time** com campo `permitted_user_ids` no doc (problema: explode em docs com muitos viewers); (b) **filter pós-query** no app (problema: ranking e paginação errados); (c) **índices separados por tenant** (multi-tenancy hard) com permissões no engine (Elasticsearch document-level security é Enterprise paid).
+- **ACL no search:** três padrões — (a) **filter at query time** com campo `permitted_user_ids` no doc (problema: explode em docs com muitos viewers); (b) **filter pós-query** no app (problema: ranking e paginação errados); (c) **índices separados por tenant** (multi-tenancy hard) com permissões no engine. Nuance de licença: no **Elasticsearch**, document-level e field-level security "não estão disponíveis em todos os níveis de assinatura" (recurso pago; conferido em 2026-12-12: https://www.elastic.co/guide/en/elasticsearch/reference/8.19/es-dls.html — o nível exato não foi confirmado em página oficial de assinaturas, fóruns citam Platinum/Enterprise); no **OpenSearch**, o plugin Security (Apache 2.0, incluído na distribuição) traz DLS e FLS sem custo de licença (conferido em 2026-12-12: https://github.com/opensearch-project/security e https://docs.opensearch.org/2.17/security/access-control/document-level-security).
 - **Indexação:** quem indexa? Padrões: (a) **synchronous on-write** (app escreve DB + index na mesma req — risco de divergência); (b) **outbox + worker** (escreve DB + outbox, worker assíncrono indexa — padrão mais robusto); (c) **CDC** (Debezium lê WAL/binlog, publica no Kafka, consumer indexa — escala mas complexo).
 - **Reindex full** é evento crônico — schema muda, modelo muda, índice corrompe. Manter capacidade de reconstruir índice do zero com SLA conhecido.
 
@@ -359,17 +361,17 @@ Cada fase é um deploy separado. Nunca pular fases.
 
 - **AWS S3 — Security Best Practices** (docs.aws.amazon.com — Block Public Access, Object Ownership, SSE-KMS, Object Lock, Access Analyzer, Macie integration)
 - **Google Cloud Storage — Security overview** (cloud.google.com/storage/docs/security — Uniform bucket-level access, CMEK, VPC Service Controls, Audit Logs)
-- **Cloudflare R2 docs** — compatibilidade S3 API + presigned URLs
+- **Cloudflare R2 docs** — compatibilidade S3 API + presigned URLs (sem suporte a presigned POST)
 - **Stripe Webhooks docs** (stripe.com/docs/webhooks) — referência canônica de webhook design (HMAC-SHA256, timestamp, retries, event_id)
 - **Stripe Idempotency docs** (stripe.com/docs/api/idempotent_requests) + **Stripe Engineering Blog** sobre idempotency keys
-- **Wikipedia — Idempotence** + **Wikipedia — Exactly-once delivery** (semantics impossibility result)
+- **Wikipedia — Idempotence** + **Wikipedia — Exactly-once delivery** (apenas apoio conceitual, tier Bronze; a impossibilidade de entrega exatamente-uma-vez deve ser lida em fontes primárias como os docs do Kafka e Kleppmann)
 - **AWS SQS docs** — visibility timeout, DLQ, FIFO MessageGroupId/DeduplicationId
 - **RabbitMQ docs** — prefetch, manual ack, DLX
 - **Kafka docs** — at-least-once vs exactly-once semantics (transactional producer + idempotent producer)
 - **Liquibase docs** + **Flyway docs** + **Alembic docs** (SQLAlchemy) + **Sqitch docs** — migration versionada e rollback
 - **PostgreSQL docs** — CREATE INDEX CONCURRENTLY, ALTER TABLE locking levels, ADD CONSTRAINT NOT VALID, lock_timeout, statement_timeout
 - **gh-ost (GitHub Online Schema Change)** + **pt-online-schema-change (Percona)** — online schema change para MySQL
-- **Pramod Sadalage & Scott Ambler — *Refactoring Databases: Evolutionary Database Design*** (2006) — expand-contract canônico
+- **Scott Ambler & Pramod Sadalage — *Refactoring Databases: Evolutionary Database Design*** (2006) — período de transição (equivalente ao expand-contract em bancos); **Martin Fowler/Danilo Sato — ParallelChange** (martinfowler.com/bliki/ParallelChange.html) — definição de expand-contract
 - **GitHub Engineering Blog** sobre forward-only migrations
 - **pgvector README** (github.com/pgvector/pgvector) — HNSW vs IVFFlat, distance functions
 - **Pinecone docs** + **Qdrant docs** + **Weaviate docs** — vector DB managed
@@ -388,13 +390,13 @@ Cada fase é um deploy separado. Nunca pular fases.
 
 | Claim | Fontes | Nível de certeza |
 |---|---|---|
-| Exactly-once delivery é impossível em sistemas distribuídos; exactly-once *processing* via idempotência é viável | Wikipedia (Exactly-once), Kafka docs (transactional producer), Stripe engineering blog, Martin Kleppmann *Designing Data-Intensive Applications* | Verdade Absoluta (Ouro) |
-| Webhook receptor deve validar HMAC em constant-time | Stripe docs, Twilio docs, GitHub webhooks docs, OWASP cheatsheet | Verdade Absoluta (Ouro) |
-| Expand-contract é o padrão canônico para schema change zero-downtime | Sadalage/Ambler livro, Martin Fowler (ParallelChange post), GitHub blog, Stripe blog | Verdade Absoluta (Ouro) |
+| Exactly-once delivery é impossível em sistemas distribuídos; exactly-once *processing* via idempotência é viável | Kafka docs (transactional producer), Stripe engineering blog, Martin Kleppmann *Designing Data-Intensive Applications* (Wikipedia só como apoio) | Verdade Provável Forte (Prata: docs de vendor + livro canônico; Wikipedia é Bronze) |
+| Webhook receptor deve validar HMAC em constant-time | Stripe docs (conferido), Twilio docs, GitHub webhooks docs, OWASP Webhook Security Cheat Sheet | Verdade Absoluta (Ouro) |
+| Expand-contract (parallel change) é o padrão canônico para schema change zero-downtime; é distinto de Branch by Abstraction | Martin Fowler (ParallelChange post, conferido), Sadalage/Ambler livro, GitHub blog, Stripe blog | Verdade Provável Forte (Prata: livro canônico + blogs de engenharia; sem norma formal) |
 | Presigned URL é o mecanismo correto para upload/download direto entre cliente e S3 | AWS S3 docs, GCS Signed URLs docs, Cloudflare R2 docs | Verdade Absoluta (Ouro) |
 | Object Lock em modo Compliance é o único WORM verdadeiro (anti-ransomware) | AWS S3 Object Lock docs, AWS Security Blog, GCS Bucket Lock docs | Verdade Absoluta (Ouro) |
 | DLQ é obrigatória em produção; sem DLQ a falha vira loop infinito ou perda silenciosa | AWS SQS best practices, RabbitMQ docs, Google Cloud Pub/Sub docs | Verdade Absoluta (Ouro) |
-| dbt staging/intermediate/marts é a arquitetura de modelos recomendada | dbt Best Practices oficial, dbt Labs blog, GitLab Data Team handbook | Verdade Absoluta (Ouro) |
+| dbt staging/intermediate/marts é a arquitetura de modelos recomendada | dbt Best Practices oficial, dbt Labs blog, GitLab Data Team handbook | Verdade Provável Forte (Ouro apenas para o guia oficial; blog e handbook são Prata) |
 | PII no DW exige minimização + masking + audit; LGPD/GDPR aplicam | LGPD art. 6 (princípios) e art. 18 (direitos), GDPR art. 5 e 17, DAMA-DMBOK cap. Data Security | Verdade Absoluta (Ouro) |
 | CREATE INDEX CONCURRENTLY é obrigatório em PG em tabela de produção grande | PostgreSQL docs oficial, GitLab Database Migration Style Guide, Percona blog | Verdade Absoluta (Ouro) |
 | ACL no search precisa ser aplicada no engine, não pós-query no app | Elasticsearch Security docs, Algolia Secured API Keys docs, OWASP API Security 2023 (API1 BOLA) | Verdade Provável Forte (Ouro/Prata) |
@@ -403,11 +405,11 @@ Cada fase é um deploy separado. Nunca pular fases.
 
 ## Ausências e alertas
 
-- **"SQS FIFO garante exactly-once" — Verdade Popular sem Validação Primária.** Docs AWS deixam claro: deduplication window de 5 min, dedupa duplicações em produção pelo broker, mas semântica end-to-end ainda exige idempotência no consumidor. Repetida por blogs ferro como se fosse silver bullet.
+- **"SQS FIFO garante exactly-once" — Verdade Popular sem Validação Primária.** Docs AWS deixam claro: deduplication window de 5 min, dedupa duplicações em produção pelo broker, mas semântica end-to-end ainda exige idempotência no consumidor. Repetida por blogs como se fosse silver bullet.
 - **"Kafka exactly-once resolve tudo" — Verdade Provável Fraca.** Kafka EOS funciona dentro do cluster Kafka (transactional producer + consumer com `read_committed` + processamento em Kafka Streams). Não se estende automaticamente a sinks externos (DB, API, S3) — esses precisam de idempotência.
 - **"S3 é eventually consistent" — desatualizado desde 2020.** S3 ficou strongly consistent para PUT/GET/DELETE em dezembro 2020. Ainda aparece em material velho.
 - **Schema do índice de vector DB raramente documentado** — muitas implementações (especialmente Pinecone) deixam metadata schema implícito; alertar para versionar.
-- **Stripe webhook retry máximo: oficialmente "up to 3 days" / ~17 attempts.** Número exato de tentativas raramente publicado; usar 3 dias como cap operacional.
+- **Stripe webhook retry: oficialmente "até três dias com atraso exponencial" em modo live (e 3 tentativas em poucas horas em sandbox).** O número exato de tentativas não é publicado; o "~17" visto em blogs é sem fonte e não deve ser usado. Usar 3 dias como cap operacional.
 
 ## Status
 

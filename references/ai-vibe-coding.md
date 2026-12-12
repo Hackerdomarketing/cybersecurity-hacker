@@ -124,7 +124,9 @@ Quando a IA sugere `npm install algum-pacote`, ela deve verificar antes:
 
 Em 2024-2025 atacantes começaram a publicar pacotes maliciosos com nomes parecidos a pacotes populares **apontando para sugestões frequentes de LLMs**. A IA "imagina" um pacote (alucinação) que parece razoável, sugere o nome — o atacante já publicou esse nome no registro com malware. Isso se chama **slopsquatting**.
 
-Exemplos reais (2024-2025): vários pacotes maliciosos `chalk-loader`, `react-runtime`, `node-fmt` foram detectados pelo Socket.dev como sendo nomes que LLMs frequentemente sugeriam mas que não existiam até o atacante publicar.
+Evidência (pesquisa revisada por pares): o estudo "We Have a Package for You!" (USENIX Security 2025) gerou 576.000 amostras de código com 16 LLMs e mediu que, em média, **pelo menos 5,2% dos pacotes sugeridos por modelos comerciais e 21,7% dos sugeridos por modelos de código aberto não existiam**, somando 205.474 nomes alucinados distintos — o fenômeno é "persistente e sistêmico", o que é o que torna o ataque viável (o atacante registra o nome que os modelos costumam inventar). (fonte oficial conferida em 2026-12-12: https://www.usenix.org/conference/usenixsecurity25/presentation/spracklen)
+
+Nomes **ilustrativos** (inventados para este documento, NÃO são pacotes maliciosos reais catalogados): `express-json-helper-pro`, `react-form-validator-utils`, `lodash-deep-merge-safe` — parecem plausíveis, mas se não aparecem no registro oficial com histórico, downloads e repositório verificáveis, são exatamente o formato que um slopsquatter registraria. Uma versão anterior deste texto citava três nomes específicos como "detectados pelo Socket.dev"; essa atribuição não pôde ser verificada em fonte primária e foi removida [conferir na fonte oficial caso queira recolocar casos reais — ex.: o blog da Socket sobre slopsquatting (https://socket.dev/blog/slopsquatting-how-ai-hallucinations-are-fueling-a-new-class-of-supply-chain-attacks), que não pôde ser lido em 2026-12-12 (HTTP 403)].
 
 Também há **supply chain attacks** clássicos: pacote legítimo é comprado/comprometido, atacante publica versão maliciosa em patch (de `1.2.3` para `1.2.4`).
 
@@ -141,7 +143,7 @@ Antes de `npm install X` ou `pip install X`, a IA (ou o vibe coder) deve checar:
 - Auditar `package-lock.json` / `requirements.txt` com `socket.dev`, `snyk test`, `npm audit`
 - Lista de pacotes recém-adicionados nas últimas 30 dias merece revisão manual
 - Configurar **Socket** ou **Snyk** no CI para bloquear pacote suspeito no PR
-- Habilitar `npm install --audit-level high` no CI
+- Rodar `npm audit --omit=dev --audit-level=high` no CI (a flag `--audit-level` define a partir de que gravidade o `npm audit` sai com código de erro; ela pertence ao `npm audit`, não ao `npm install`). O `npm audit` precisa de rede: envia a lista de dependências ao registro. (fonte oficial conferida em 2026-12-12: https://docs.npmjs.com/cli/v10/commands/npm-audit)
 
 **Analogia leiga:** [a IA é como um amigo entusiasmado que diz "use esse aplicativo, baixei sem ler nada, parece bom" — mas pode estar baixando um vírus disfarçado de calculadora. Você sempre verifica de quem é, há quanto tempo existe, e se outros confiam.]
 
@@ -254,18 +256,24 @@ const ALLOWED_REDIRECT_HOSTS = new Set([
 
 function safeRedirect(rawUrl: string, fallback = '/'): string {
   try {
-    const url = new URL(rawUrl, 'https://app.meusite.com')
+    const url = new URL(rawUrl, 'https://app.meusite.com')   // caminho relativo ("/painel") herda https + host próprio
+    if (url.protocol !== 'https:') return fallback           // rejeita javascript:, data:, http:, file: ...
     if (!ALLOWED_REDIRECT_HOSTS.has(url.host)) return fallback
-    return url.pathname + url.search
+    const destino = url.pathname + url.search + url.hash
+    // devolve só caminho relativo; "//evil.com" ou "/\evil.com" viram redirect para outro domínio
+    if (!destino.startsWith('/') || destino.startsWith('//')) return fallback
+    return destino
   } catch {
     return fallback
   }
 }
 ```
 
+(Testado em 2026-12-12 com Node: `/dashboard?a=1` e `https://www.meusite.com/x` passam (viram caminho relativo); `http://...`, `javascript:alert(1)`, `data:...`, `//evil.com`, `https://evil.com`, `https://evil.com?app.meusite.com`, `https://app.meusite.com//evil.com`, `/\evil.com` e porta diferente caem no `fallback`. A versão anterior deste exemplo não checava o protocolo e devolvia `pathname + search`, o que aceitava `https://app.meusite.com//evil.com` e devolvia `//evil.com`.)
+
 Regras:
 - Comparar `url.host` (não `url.hostname`, não substring) — substring permite `evil.com?meusite.com`
-- Validar protocolo (`https` apenas)
+- Validar protocolo (`https:` apenas — o código acima faz `url.protocol !== 'https:'`) e devolver somente **caminho relativo** (`/...` e nunca `//...`)
 - Para OAuth: `redirect_uri` deve estar pré-cadastrado no provider, nunca aceito dinamicamente
 - Se a URL precisa ser externa (compartilhamento), redirecionar para página intermediária `/redirect?url=...` que mostra warning "você está saindo do site"
 
@@ -328,7 +336,7 @@ if (!success) throw new Error('Daily AI quota exceeded')
 
 // Caps em cada chamada
 await anthropic.messages.create({
-  model: 'claude-haiku-4-5',
+  model: process.env.AI_MODEL!, // nome do modelo vem da configuração; consulte a lista atual do provedor (ex.: https://platform.claude.com/docs/en/about-claude/models/overview) e NÃO fixe nome de modelo no código
   max_tokens: 1024, // não passar de 1024 pra response
   messages: truncate(messages, 4000), // não mandar prompt gigante
 })
@@ -417,7 +425,7 @@ Camadas defensivas:
 
 ### Severidade
 
-- Upload aceito sem validação de magic bytes + servido sem `nosniff`: **CRÍTICO** (XSS armazenado / RCE)
+- Upload sem conferir o tipo real (magic bytes): **ALTO, CRÍTICO quando o arquivo é servido na mesma origem ou executado** (ex.: servido sem `nosniff` no mesmo domínio → XSS armazenado; incluído/executado pelo servidor → RCE). Mesma regra de `midia.md` e `storage-objetos.md`.
 - Validação só por extensão em path que processa o arquivo: **ALTO**
 - Validação por magic bytes mas sem re-encoding (polyglot ainda passa): **MÉDIO**
 
@@ -531,7 +539,7 @@ Errado: `Access-Control-Allow-Origin: *` em API com cookie de sessão
 Errado: `Access-Control-Allow-Origin: <echo do origin>` sem validar contra lista
 Certo: lista fixa de hosts permitidos, comparação exata, `credentials: true` apenas se necessário.
 
-Ver `references/iam-authz.md` (a criar). Em projeto Next.js, configurar em `next.config.js` ou middleware.
+Ver a seção de CORS de `references/api-gateway.md` (fonte única: sem `*` com credenciais, sem refletir a origem, sem `null`, `Vary: Origin`). Em projeto Next.js, configurar em `next.config.js` ou middleware.
 
 ---
 
@@ -562,8 +570,8 @@ Antes de codar feature nova, perguntar:
 ## Origens e créditos
 
 - Playbook visual "AI Vibe Coding — Security Playbook" (24 regras em 5 seções) — fonte que motivou esta referência
-- Anthropic Trust Center, OpenAI Safety Best Practices, OWASP Top 10 2021, OWASP API Top 10 2023, OWASP LLM Top 10 2024
-- Socket.dev research sobre slopsquatting (2024)
+- Anthropic Trust Center, OpenAI Safety Best Practices, OWASP Top 10 (2021; edição vigente 2025 em `references/codigo-owasp.md`), OWASP API Top 10 2023, OWASP LLM Top 10 (edição vigente 2025 em `references/ml-ai-infra.md`)
+- Spracklen et al., "We Have a Package for You! A Comprehensive Analysis of Package Hallucinations by Code Generating LLMs", USENIX Security 2025 (slopsquatting) — https://www.usenix.org/conference/usenixsecurity25/presentation/spracklen
 - Stripe Webhook Best Practices, Clerk + Supabase auth docs
 - RFC 8252 (OAuth para apps nativos), RFC 6750 (Bearer Token)
 - Caso Imagetragick (CVE-2016-3714), ffmpeg CVEs

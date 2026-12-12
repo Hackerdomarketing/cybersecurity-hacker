@@ -1,6 +1,6 @@
 # Analytics e Session Replay
 
-> Consultado por: auditor-produto. Fonte: estudo-base 06 + PostHog Privacy Docs, Mixpanel GDPR Guide, Amplitude GDPR/CCPA, docs de privacidade de FullStory e Hotjar, PCI-DSS v4.0, LGPD (Lei 13.709/2018) e orientações da ANPD sobre cookies.
+> Consultado por: auditor-produto. Fonte: estudo-base 06 + PostHog Privacy Docs, Mixpanel Session Replay (web), Amplitude Session Replay (privacidade/SDK), Microsoft Clarity (masking), LogRocket (DOM), docs de privacidade de FullStory e Hotjar, PCI-DSS v4.0, LGPD (Lei 13.709/2018) e orientações da ANPD sobre cookies.
 
 ## Princípio operacional
 
@@ -26,11 +26,22 @@ Escopo deste auditor: o **sintoma concreto no produto** (PII no evento, replay s
 - `identify\((user\.)?email\)` ou `distinct_id: email` (user ID = email)
 - props com `token|apiKey|authorization|session|password|secret` (vazamento de credencial)
 
-**Session replay:**
-- PostHog: `session_recording`, `disable_session_recording`, `maskAllInputs`, classe `ph-no-capture`
-- FullStory: classes `fs-exclude`, `fs-mask`, `fs-unmask`; Hotjar: atributo `data-hj-suppress` / `data-hj-allow`; LogRocket: `data-private`, `inputSanitizer`; Amplitude/Mixpanel replay: opções de mask (conferir nomes na doc oficial da versão)
-- grep: `maskAllInputs:\s*false|maskAllText:\s*false|recordCrossOriginIframes|unmask` (mascaramento desligado)
-- Inputs de senha, CPF, cartão, CVV sem classe/atributo de exclusão
+**Session replay (nomes de opção conferidos nas documentações oficiais em 2026-12-12; a data de conferência vale para a versão atual das docs — confirmar a versão do SDK em uso):**
+
+| Ferramenta | Padrão de mascaramento | Opções/atributos oficiais para endurecer ou liberar | Fonte oficial |
+|---|---|---|---|
+| **PostHog** | Inputs mascarados por padrão; **texto não** | Config `session_recording`: `maskAllInputs`, `maskInputOptions`, `maskInputFn`, `maskTextSelector`, `maskTextFn`, `maskCapturedNetworkRequestFn` (corpo/headers de requests); classe `ph-no-capture` (bloqueia o elemento na gravação e também no autocapture); `ph-no-mask` libera | https://posthog.com/docs/session-replay/privacy |
+| **Mixpanel** | `record_sessions_percent` default **0** (replay só roda se você ligar); `record_mask_all_text` e `record_mask_all_inputs` default **true** | `record_block_class`, `record_block_selector`, `record_mask_text_selector`, `record_unmask_text_selector`, `record_mask_text_class`, `record_mask_input_selector`, `record_unmask_input_selector`, `record_heatmap_data`; as classes padrão reconhecem os de outros vendors (`mp-block`/`fs-exclude`/`amp-block`/`rr-block`/`ph-no-capture` e `mp-mask`/`fs-mask`/`amp-mask`/`rr-mask`/`ph-mask`) | https://docs.mixpanel.com/docs/session-replay/session-replay-web |
+| **Amplitude** | Níveis **Light / Medium (padrão) / Conservative**; falha ao carregar a config remota = **não captura** | Classes `amp-mask`, `amp-unmask`, `amp-block` e atributos `data-amp-mask`/`data-amp-unmask`/`data-amp-block`; SDK `privacyConfig { defaultMaskLevel, maskSelector, unmaskSelector, blockSelector, urlMaskLevels }`; se a UI e o SDK conflitam, **a configuração da UI vence** | https://amplitude.com/docs/sdks/session-replay/browser/instrument-and-configure e https://amplitude.com/docs/session-replay/manage-privacy-settings-for-session-replay |
+| **Microsoft Clarity** | Modos **Strict / Balanced (padrão) / Relaxed**; campos de input e dropdowns **sempre** mascarados | `data-clarity-mask="True"` e `data-clarity-unmask="true"`; folhas de estilo não são mascaradas; mudança leva até 1 h e **não é retroativa** | https://learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-masking |
+| **FullStory** | Classe/atributo por elemento | `fs-exclude` (não captura), `fs-mask`, `fs-unmask` (+ variantes de consentimento `*-without-consent`/`fs-unmask-with-consent`); **imagens não podem ser mascaradas na web: excluir** | https://help.fullstory.com/hc/en-us/articles/360020623574 |
+| **LogRocket** | — | `data-private` (e `data-private="delete"`), `data-public`; configuração `inputSanitizer`, `textSanitizer`, `hideSelectors`; dados de rede são sanitizados à parte (`network.requestSanitizer`/`responseSanitizer` `[conferir na documentação oficial da LogRocket]`); `_lr-hide` é legado | https://docs.logrocket.com/reference/dom |
+| **Hotjar** | Teclas digitadas e campos de senha suprimidos por padrão; **nem todo input** é suprimido | `data-hj-suppress` (atributo ou classe; suprime texto e imagem/vídeo do elemento e filhos; **SVG inline não** é suprimido); `data-hj-allow` (libera um campo `<input>`/`<textarea>`, **não** é recursivo); o antigo `data-hj-whitelist` foi substituído por `data-hj-allow`; há ajuste de site "suprimir todos os inputs de texto"; mudanças **não são retroativas** | https://help.hotjar.com/hc/en-us/articles/36819956605329 (o servidor do help center recusa busca automatizada — HTTP 403 —; os nomes acima foram conferidos pelo resumo da própria página oficial em busca; **reconferir no painel do Hotjar** `[conferir na documentação oficial do Hotjar]`) |
+
+- **Padrão seguro para checkout/área logada:** replay **desligado** nessas rotas, ou máscara total (`maskAllInputs: true` + `maskTextSelector: '*'` no PostHog; `Conservative` no Amplitude; `Strict` no Clarity; `record_mask_all_text` mantido em `true` no Mixpanel). Mascarar só input não protege dado exibido na tela (nome, CPF em texto, endereço, saldo).
+- grep: `maskAllInputs:\s*false|maskAllText:\s*false|record_mask_all_(text|inputs)\s*:\s*false|defaultMaskLevel|data-clarity-unmask|fs-unmask|ph-no-mask|data-amp-unmask|data-hj-allow|recordCrossOriginIframes|unmask` (mascaramento desligado ou liberado — olhar cada ocorrência)
+- grep: `record_sessions_percent|session_recording|disable_session_recording|sessionReplayPlugin|LogRocket\.init|clarity\(` (onde o replay é ligado)
+- Inputs de senha, CPF, cartão, CVV, e-mail e telefone sem classe/atributo de exclusão/máscara
 
 **Consentimento:**
 - SDK inicializado em `_app`, `layout.tsx`, `main.ts`, `<head>` sem condicional de consentimento
@@ -70,7 +81,11 @@ if (consentimento.analytics) {
   posthog.init(CHAVE, {
     api_host: HOST,
     opt_out_capturing_by_default: true,
-    session_recording: { maskAllInputs: true },   // conferir opções na versão em uso
+    session_recording: {
+      maskAllInputs: true,                         // padrão já mascara inputs; deixar explícito
+      maskTextSelector: '*',                       // texto na tela também (nome, CPF exibido, saldo)
+      maskCapturedNetworkRequestFn: (req) => ({ ...req, requestBody: undefined, responseBody: undefined }),  // sem corpo de requests
+    },                                             // nomes conferidos em posthog.com/docs/session-replay/privacy (2026-12-12)
   });
   posthog.opt_in_capturing();
   posthog.identify(usuario.uuidInterno);           // nunca email/CPF
@@ -78,8 +93,10 @@ if (consentimento.analytics) {
 posthog.capture('compra_concluida_v2', { produto_id, valor_centavos }); // sem PII
 ```
 ```html
-<input type="password" class="ph-no-capture fs-exclude" data-hj-suppress data-private>
+<!-- campo sensível: um marcador por ferramenta em uso (não precisa de todos) -->
+<input name="cpf" class="ph-no-capture fs-exclude amp-block" data-hj-suppress data-private data-clarity-mask="True">
 ```
+Mixpanel: configure em `mixpanel.init(..., { record_block_selector: '.dado-sensivel', record_mask_text_selector: '*' })`; Amplitude: `privacyConfig: { defaultMaskLevel: 'conservative', blockSelector: ['.dado-sensivel'] }` `[conferir os valores aceitos em amplitude.com/docs/sdks/session-replay/browser]`.
 Cartão: usar o iframe do PSP (Stripe Elements, Checkout do MP/Hotmart) — o replay não enxerga dentro dele.
 
 ## Antipadrões
@@ -102,9 +119,9 @@ Cartão: usar o iframe do PSP (Stripe Elements, Checkout do MP/Hotmart) — o re
 
 ## Fontes
 
-- PostHog Docs — Privacy, Session replay privacy controls, Opt-out
-- Mixpanel — GDPR/Privacy guide; Amplitude — GDPR/CCPA docs
-- FullStory e Hotjar — documentação de privacidade/supressão de elementos
+- PostHog Docs — Session replay privacy: https://posthog.com/docs/session-replay/privacy (fonte oficial conferida em 2026-12-12)
+- Mixpanel — Session Replay (web): https://docs.mixpanel.com/docs/session-replay/session-replay-web (conferida em 2026-12-12); Amplitude — Session Replay SDK e privacidade: https://amplitude.com/docs/sdks/session-replay/browser/instrument-and-configure · https://amplitude.com/docs/session-replay/manage-privacy-settings-for-session-replay (conferidas em 2026-12-12)
+- Microsoft Clarity — Masking: https://learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-masking (conferida em 2026-12-12); LogRocket — DOM: https://docs.logrocket.com/reference/dom; FullStory — Excluir/mascarar: https://help.fullstory.com/hc/en-us/articles/360020623574; Hotjar — suprimir elementos: https://help.hotjar.com/hc/en-us/articles/36819956605329 (bloqueia busca automatizada; ver `[conferir]` na tabela)
 - Google Analytics 4 — Consent Mode
 - PCI SSC — PCI-DSS v4.0
 - LGPD (Lei 13.709/2018); ANPD — Guia orientativo sobre cookies

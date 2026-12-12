@@ -1,8 +1,10 @@
 # Estudo-base 06: Família Produto
 
+**Última verificação: 2026-12-12 (correções pontuais; o restante reflete pesquisa de 2026-05)**
+
 **Domínios cobertos:** Analytics (produto+web), Feature flags & A/B testing, Pagamentos + tax + reconciliação, i18n/l10n/a11y, Admin panel / back-office, Multi-tenancy
 **Fontes consultadas:** PostHog/Mixpanel/Amplitude docs, LaunchDarkly/Unleash/GrowthBook docs, Stripe Docs (canônica), W3C WCAG 2.2, OWASP API Top 10, AWS SaaS Lens
-**Tier predominante:** Ouro (specs oficiais + Stripe que é benchmark do mercado)
+**Tier predominante:** Ouro (specs oficiais: WCAG, PCI SSC, legislação, resoluções da ANPD) + Prata (docs de vendor como Stripe, PostHog, LaunchDarkly — referência de mercado, mas vendor não é norma)
 
 ---
 
@@ -34,7 +36,7 @@
 - [ ] **Retenção configurada** — não usar default eterno
 - [ ] **Sub-processadores listados** na política de privacidade (cada vendor de analytics é sub-operador LGPD)
 - [ ] **DPA assinado** com cada vendor (Mixpanel, Amplitude, PostHog Cloud, GA)
-- [ ] **Transferência internacional** documentada (Mixpanel = EUA → exige cláusulas-padrão ANPD)
+- [ ] **Transferência internacional** documentada (Mixpanel, GA e outros vendors com servidores nos EUA = transferência internacional → exige um dos mecanismos do art. 33 da LGPD, regulamentados pela **Resolução CD/ANPD nº 19/2024** [datada de 23/08/2024]: decisão de adequação, **cláusulas-padrão contratuais** [Anexo II, incorporadas sem alteração], cláusulas equivalentes, cláusulas específicas ou normas corporativas globais; o regulamento prevê prazo de 12 meses para adequação dos contratos já existentes) (conferido em 2026-12-12: https://www.gov.br/anpd/pt-br/assuntos/assuntos-internacionais/transferencia-internacional-de-dados e https://www.in.gov.br/en/web/dou/-/resolucao-cd/anpd-n-19-de-23-de-agosto-de-2024-580095396). Detalhes em `references/lgpd.md`
 - [ ] **Direito ao esquecimento implementado** — endpoint admin que dispara delete em todos os vendors
 - [ ] **PostHog/Mixpanel sandbox em dev** — não enviar evento de teste pra produção
 - [ ] **Eventos versionados** — `purchase_v2` quando schema mudar (não quebrar histórico)
@@ -44,7 +46,7 @@
 
 ❌ "Coletar tudo e decidir depois" — multa LGPD certa
 ❌ Session replay sem masking em campos de senha/cartão (vazamento direto)
-❌ Banner de cookies que aceita por scroll (dark pattern explícito proibido pela ANPD)
+❌ Banner de cookies que aceita por scroll ou por "continuar navegando" — consentimento implícito não é válido segundo o Guia Orientativo de Cookies da ANPD (a leitura vem de resumos de escritórios e consultorias; o trecho exato no PDF oficial não foi extraído em 2026-12-12: https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/processo-guia-orientativo-cookies-e-protecao-de-dados-pessoais.pdf). Usar "proibido pela ANPD" seria exagero: o guia é orientativo
 ❌ User ID = email — não deletável sem perder rastro
 ❌ Mandar mesmo evento pra 5 ferramentas (duplica risco LGPD e custo)
 
@@ -74,7 +76,7 @@
 - [ ] **Default seguro** se flag-service cair (ex: feature nova = OFF; kill switch = ON ativo)
 - [ ] **Targeting rules** revisadas — não vazar feature paga pra free
 - [ ] **A/B testing com p-value e poder estatístico** — não decidir com 100 usuários
-- [ ] **Sample ratio mismatch (SRM)** monitorado (50/50 esperado, 48/52 = bug)
+- [ ] **Sample ratio mismatch (SRM)** monitorado com **teste estatístico (qui-quadrado) sobre as contagens reais, não por regra fixa de percentual**: o desvio 48/52 só indica bug quando a amostra é grande (com 10.000 usuários, 48/52 tem p ≈ 6e-5; com 100 usuários é ruído normal). Limiares usados na prática: p < 0,001 (Spotify Confidence, Harness, Kameleoon) e p < 0,0005 (Microsoft ExP), propositalmente baixos para evitar falso alarme; "a razão sozinha não traz informação sobre o tamanho da amostra" (conferido em 2026-12-12: https://www.microsoft.com/en-us/research/articles/diagnosing-sample-ratio-mismatch-in-a-b-testing/ e https://confidence.spotify.com/glossary/sample-ratio-mismatch)
 - [ ] **Holdout group** mantido (5-10% sem nenhum experimento, para medir efeitos cumulativos)
 - [ ] **Eventos de exposição** disparados quando user vê variante (não quando entrou no experimento)
 - [ ] **Multi-armed bandit** considerado quando custo de variante ruim é alto
@@ -106,7 +108,7 @@
 4. **Reconciliação:** o que cobrou vs o que recebeu vs o que contabilizou
 5. **Subscription lifecycle:** trial → ativo → churn → recovery
 6. **Refund/dispute/chargeback:** flow obrigatório
-7. **Fiscal:** nota fiscal eletrônica (Brasil: NF-e/NFS-e)
+7. **Fiscal:** nota fiscal eletrônica (Brasil: NF-e para mercadorias; NFS-e para serviços, hoje no **padrão nacional** — Emissor Nacional/Ambiente de Dados Nacional, gerido pelo Comitê Gestor da NFS-e (CGNFS-e), com cronograma de obrigatoriedade por porte/regime e município que mudou em 2026 e diverge entre fontes: confirmar no portal oficial https://www.gov.br/nfse/pt-br, conferido em 2026-12-12)
 
 ### Checks operacionais
 
@@ -125,9 +127,9 @@
 - [ ] **Reverse charge B2B** (UE) tratado corretamente
 - [ ] **Reconciliação diária** entre payment processor + contabilidade + DB local
 - [ ] **Discrepância > threshold** dispara alerta
-- [ ] **NF-e/NFS-e** emitida e arquivada (Brasil: 5 anos de retenção)
+- [ ] **NF-e/NFS-e** emitida e arquivada (Brasil: a retenção usual é de 5 anos, ligada ao prazo de decadência tributária do CTN; confirme com o contador — valor não reconferido em fonte primária nesta rodada). Para serviços verifique se o seu município já adota o **NFS-e padrão nacional** (portal https://www.gov.br/nfse/pt-br; atualização de leiaute com IBS/CBS na Nota Técnica 009 e Ato Conjunto RFB/CGIBS nº 7/2026 — conferido em 2026-12-12 que existem; datas exatas não confirmadas)
 - [ ] **PIX expirado** tratado (códigos têm validade)
-- [ ] **Chargeback flow** documentado (responder em < 7 dias)
+- [ ] **Chargeback flow** documentado (a Stripe informa que o prazo de resposta é normalmente de **7 a 21 dias, dependendo da bandeira** — veja a data exata em cada contestação; responder só uma vez, com todos os comprovantes; conferido em 2026-12-12: https://docs.stripe.com/disputes/responding)
 - [ ] **Currency conversion** com timestamp de conversão (não recalcular depois)
 - [ ] **Refund parcial** disponível e testado
 - [ ] **Customer Portal** (Stripe) ativado para self-service de cobrança
@@ -199,7 +201,7 @@
 
 ### Princípio operacional
 
-**Admin panel é onde a maior parte dos vazamentos acontece.** Concentrado, alto privilégio, mal monitorado, geralmente último a receber atenção de UX/segurança.
+**Admin panel concentra privilégio alto e costuma receber menos atenção de UX e de segurança do que o produto voltado ao cliente** — por isso vale tratá-lo como superfície de alto risco. (A frase anterior "é onde a maior parte dos vazamentos acontece" era um slogan sem fonte e foi removida; não há estatística conferida que sustente "a maior parte". Para o risco real, ver os controles de acesso quebrado do OWASP Top 10:2025 A01 e BFLA, API5:2023 — https://top10.owasp.org/2025 e https://api-security.owasp.org/editions/2023/en/0xa5-broken-function-level-authorization/, conferidos em 2026-12-12.)
 
 ### Checks operacionais
 
@@ -212,7 +214,7 @@
 - [ ] **Re-autenticação para ações sensíveis** (sudo mode 5min — like GitHub)
 - [ ] **Audit log de tudo** (criar, editar, deletar, exportar, impersonate)
 - [ ] **Impersonate (login as user)** marcado claramente na sessão impersonada — banner vermelho
-- [ ] **Impersonate logado** em tabela separada com indelivery aos admins seniores
+- [ ] **Impersonate logado** em tabela separada, com alerta/revisão periódica pelos admins seniores
 - [ ] **Confirmação dupla** para ações destrutivas (digitar nome do recurso)
 - [ ] **Exportação de dados** rate-limited e logada
 - [ ] **PII mascarada por default** (mostrar `joh***@***.com`) — botão "revelar" cria log
@@ -282,8 +284,9 @@
 - **LaunchDarkly best practices**, **Unleash docs**, **GrowthBook docs**
 - **Martin Fowler — Feature Toggles** (referência canônica)
 - **Stripe Docs** (webhooks, idempotency, subscriptions, tax, radar) — referência de mercado
-- **PCI Security Standards Council** — PCI-DSS v4.0
-- **CGSN/Brasil** — manual de NF-e/NFS-e
+- **PCI Security Standards Council** — PCI-DSS v4.0.1 (versão atual na biblioteca de documentos do PCI SSC; conferido em 2026-12-12: https://www.pcisecuritystandards.org/document_library/)
+- **Portal Nacional da NF-e** (nfe.fazenda.gov.br — Manual de Orientação do Contribuinte da NF-e; o portal não carregou na verificação de 2026-12-12 por erro de certificado, confirmar manualmente) e **Portal da NFS-e Padrão Nacional / CGNFS-e** (gov.br/nfse). A atribuição anterior a "CGSN" estava errada: CGSN é o Comitê Gestor do Simples Nacional (suas resoluções definem a obrigatoriedade da NFS-e nacional para optantes do Simples, mas não são o manual da nota)
+- **Resolução CD/ANPD nº 19/2024** — transferência internacional de dados, cláusulas-padrão contratuais
 - **W3C WCAG 2.2** — recommendation oficial
 - **W3C ARIA Authoring Practices Guide**
 - **Lei Brasileira de Inclusão (LBI) 13.146/2015**
@@ -295,14 +298,15 @@
 
 | Claim | Fontes | Nível |
 |---|---|---|
-| Idempotency keys são obrigatórias em pagamento | Stripe, Square, PayPal | Ouro |
-| Feature flag release deve ter TTL e cleanup | Martin Fowler, LaunchDarkly, GrowthBook | Ouro |
+| Idempotency keys são obrigatórias em pagamento | Stripe, Square, PayPal | Prata (docs de vendor de referência; "obrigatória" é prática, não norma) |
+| Feature flag release deve ter TTL e cleanup | Martin Fowler, LaunchDarkly, GrowthBook | Prata (referência canônica + docs de vendor) |
 | BOLA (cross-tenant via IDOR) é vulnerabilidade #1 de API | OWASP API Top 10 2019 e 2023, HackerOne reports | Ouro |
-| Session replay precisa de masking de PII | PostHog, FullStory, Hotjar — todos têm | Ouro |
-| Admin panel em subdomínio separado é best practice | OWASP, GitHub Engineering, Stripe blog | Prata-Ouro |
+| Session replay precisa de masking de PII | PostHog, FullStory, Hotjar — todos têm | Prata (docs de vendor; sem norma) |
+| Admin panel em subdomínio separado é best practice | OWASP (genérico), GitHub Engineering, Stripe blog — não reconferidas nesta rodada | Bronze (prática comum; sem fonte primária específica conferida) |
 | Multi-tenancy pool exige defense-in-depth (RLS + ORM scope + tests) | AWS SaaS Lens, Microsoft, Postgres docs | Ouro |
 
 ## Status
 
 - [x] Níveis 1, 2, 3, 6 de verificação
+- [x] Correções pontuais de 2026-12-12 (Res. ANPD 19/2024, SRM, NFS-e nacional, fontes, slogans) aplicadas
 - [ ] Nível 4 (escavação sistêmica vendor-por-vendor) — diferido para references/ na skill final
