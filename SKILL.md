@@ -98,7 +98,7 @@ Ele diz se a skill do Cloudflare está instalada, **o nome para chamar** (`secur
 
 ### Regras da parceria
 
-- **Modelo dos revisores do Cloudflare (decisão do dono em 2026-12-12):** o mais forte disponível, porque o Cloudflare mediu que um modelo menor acha a falha conhecida em 32% dos casos, contra 76% do mais forte. Em cada Agent dos revisores e verificadores **dele**, preencher `model` com o modelo da sessão principal se for Opus ou Fable; se a sessão estiver em Sonnet ou Haiku, `opus`. Esforço `high`, como o `DELEGATION.md` dele manda. Os nossos 6 auditores e o nosso verificador seguem o padrão (sem preencher `model`).
+- **Modelo dos revisores do Cloudflare (decisão do dono em 2026-12-12):** **Opus**, o modelo mais forte escolhido pelo dono, porque o Cloudflare mediu que um modelo menor acha a falha conhecida em 32% dos casos, contra 76% do mais forte. Em cada Agent dos revisores e verificadores **dele**, preencher `model: opus`, qualquer que seja o modelo da sessão principal. Esforço `high`, como o `DELEGATION.md` dele manda. Os nossos 6 auditores e o nosso verificador seguem o padrão (sem preencher `model`).
 - **Custo antes de começar:** o planejador dele (`unit-review/plan-units.cjs`, não roda agente nenhum) conta os pedaços. Dizer ao dono em linguagem leiga quantos revisores vão rodar e o tempo aproximado (o Cloudflare mediu de 50 a 65 agentes e 1 a 1,5 hora em 50 a 80 mil linhas; projeto pequeno usa poucos) e **esperar o "sim"**.
 - **Versão fixa durante a auditoria:** não atualizar plugins nem recarregar no meio. A loja guarda cada versão numa pasta própria e a sessão aberta fica na dela.
 - **Mapa de ameaças antes do MODO B:** sem `THREAT-MODEL.md`, o conferente do Cloudflare só sabe o que o código mostra. Num teste de 12/12/2026 ele descartou falhas reais de dinheiro porque o servidor escutava só no próprio computador e o código parecia de teste; com o mapa dizendo "um proxy publica na internet" e "o gateway cobra este total", ele julga como produção. Se o projeto não tem o mapa, fazer as perguntas do MODO A (desastre, não reportar, prova, fatos de implantação) e gerar com `gerar-mapa-de-ameacas.py` antes de disparar a revisão.
@@ -196,7 +196,7 @@ Usuário pede revisão paranóica de segurança
 3. Disparar os 6 auditores em paralelo (UMA mensagem, 6 Agent calls, em segundo plano, cada um com o texto do seu prompt)
    ↓
 3b. COM O CLOUDFLARE, enquanto os 6 trabalham: chamar a skill dele (nome do Passo 0) e conduzir a unit review
-    seguindo o UNIT-REVIEW.md dela, com OUT=<pasta>/cloudflare e os revisores no modelo mais forte (Regras da
+    seguindo o UNIT-REVIEW.md dela, com OUT=<pasta>/cloudflare e os revisores no Opus (Regras da
     parceria). Ela lê sozinha o THREAT-MODEL.md e o .security-audit/context.md do projeto. Terminar com o
     FINAL-REPORT.md dela (o final-report.cjs lista as etapas que não rodaram).
    ↓
@@ -457,7 +457,7 @@ Regra: termo técnico + explicação entre colchetes + analogia do mundo real.
 | Apresentar tudo em jargão pro usuário | Usuário não entende, não age | Termo + colchetes + analogia |
 | Editar, copiar para dentro desta skill ou "consertar" um arquivo da skill do Cloudflare | Perde as atualizações deles e mistura versões | Usar só as entradas oficiais dela (mapa de ameaças, contexto, pasta OUT) |
 | Atualizar a skill do Cloudflare no meio de uma auditoria | Mistura regras de duas versões | Atualizar só entre auditorias |
-| Rodar os revisores do Cloudflare num modelo pequeno | Acha a falha em 32% dos casos, contra 76% | Modelo mais forte, esforço high (Regras da parceria) |
+| Rodar os revisores do Cloudflare num modelo pequeno | Acha a falha em 32% dos casos, contra 76% | Opus, esforço high (Regras da parceria) |
 
 ---
 

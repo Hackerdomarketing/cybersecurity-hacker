@@ -220,7 +220,7 @@ The audit folder stays **outside your project** on purpose: it lists open holes 
 - **Stored XSS** (a comment that shows up for other users) is not proven by the automatic test. The manual step is in `references/testes-ativos.md`.
 - **Some manual items are marked "[conferir na fonte oficial]"**: ANPD resolution numbers and deadlines, and the exact webhook signature format of some platforms. The list is in `references/README.md`.
 - **LGPD guidance is technical, not legal advice.**
-- **Mode B** dispatches 6 parallel subagents plus the checkers of the second check, a Claude Code feature. With Cloudflare's skill it also runs one reviewer per chunk of code on the strongest model: Cloudflare measured 50 to 65 agents and 1 to 1.5 hours on 50,000 to 80,000 lines. The skill tells you the estimate and waits for your yes.
+- **Mode B** dispatches 6 parallel subagents plus the checkers of the second check, a Claude Code feature. With Cloudflare's skill it also runs one reviewer per chunk of code on Opus: Cloudflare measured 50 to 65 agents and 1 to 1.5 hours on 50,000 to 80,000 lines. The skill tells you the estimate and waits for your yes.
 - **Still manual in Mode C:** stored XSS, a refund that does not revoke access, and hosted checkouts (steps in `references/testes-ativos.md`).
 
 ## Author
@@ -451,7 +451,7 @@ A pasta da auditoria fica **fora do seu projeto** de propósito: ela lista falha
 - **XSS armazenado** (um comentário que aparece para outros usuários) não é provado pelo teste automático. O passo manual está em `references/testes-ativos.md`.
 - **Alguns itens dos manuais estão marcados "[conferir na fonte oficial]"**: números e prazos de resoluções da ANPD e o formato exato da assinatura de webhook de algumas plataformas. A lista está em `references/README.md`.
 - **A orientação de LGPD é técnica e não substitui um advogado.**
-- **O Modo B** dispara 6 subagentes em paralelo e os verificadores da segunda conferência, um recurso do Claude Code. Com a skill do Cloudflare, roda também um revisor por pedaço de código, no modelo mais forte: o Cloudflare mediu de 50 a 65 agentes e de 1 a 1,5 hora em 50 a 80 mil linhas. A skill mostra a estimativa e espera o seu "sim".
+- **O Modo B** dispara 6 subagentes em paralelo e os verificadores da segunda conferência, um recurso do Claude Code. Com a skill do Cloudflare, roda também um revisor por pedaço de código, no Opus: o Cloudflare mediu de 50 a 65 agentes e de 1 a 1,5 hora em 50 a 80 mil linhas. A skill mostra a estimativa e espera o seu "sim".
 - **Ainda manual no Modo C:** XSS armazenado, reembolso que não revoga o acesso e checkout hospedado (passos em `references/testes-ativos.md`).
 
 ## Autor
