@@ -99,8 +99,14 @@ def _palavras(texto):
 
 
 def _arquivo_e_linha(onde):
-    m = re.match(r"\s*`?([^`:\s]+?)(?::(\d+))?(?:[-–]\d+)?`?\s*$", str(onde or ""))
-    return (m.group(1), int(m.group(2)) if m and m.group(2) else None) if m else (str(onde or "").strip(), None)
+    """O primeiro "arquivo:linha" do texto, mesmo com explicação depois
+    ("servidor.py:155-157 (rota /site/...)" → ("servidor.py", 155)). Sem linha: (arquivo, None)."""
+    texto = str(onde or "").strip()
+    m = re.search(r"`?([\w./@\-]+\.[A-Za-z0-9]+):(\d+)", texto)
+    if m:
+        return m.group(1), int(m.group(2))
+    m = re.match(r"\s*`?([^`:\s]+?)`?\s*$", texto)
+    return (m.group(1), None) if m else (texto, None)
 
 
 def mesmo_defeito(a, b):
@@ -114,7 +120,9 @@ def mesmo_defeito(a, b):
     sobreposicao = len(ta & tb) / max(1, min(len(ta), len(tb)))
     perto = linha_a is not None and linha_b is not None and abs(linha_a - linha_b) <= 3
     mesmo_dominio = sem_acento(a.get("dominio", "")).lower() == sem_acento(b.get("dominio", "")).lower()
-    return (perto and (mesmo_dominio or sobreposicao >= 0.3)) or sobreposicao >= 0.6
+    mesma_linha = linha_a is not None and linha_a == linha_b
+    return (perto and (mesmo_dominio or sobreposicao >= 0.3)) or (mesma_linha and sobreposicao >= 0.2) \
+        or sobreposicao >= 0.6
 
 
 def identificador(achado):

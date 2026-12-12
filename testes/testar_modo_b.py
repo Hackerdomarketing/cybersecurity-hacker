@@ -41,6 +41,41 @@ RESPOSTA_PRODUTO = json.dumps({
     "ok": [], "nao_aplicavel": [], "nao_revisado": ["pasta legacy/ grande demais"], "notas": ""})
 
 
+class MesmoDefeito(unittest.TestCase):
+    """Casos reais da auditoria de ponta a ponta de 2026-12-12 (6 auditores na mesma loja)."""
+
+    def setUp(self):
+        sys.path.insert(0, str(SCRIPTS))
+        import comum_achados
+        self.c = comum_achados
+
+    def test_local_com_explicacao_depois(self):
+        self.assertEqual(self.c._arquivo_e_linha("servidor.py:155-157 (rota /site/chunks/pagamento.js)"),
+                         ("servidor.py", 155))
+        self.assertEqual(self.c._arquivo_e_linha("`app/api/route.ts:12`"), ("app/api/route.ts", 12))
+        self.assertEqual(self.c._arquivo_e_linha("servidor.py"), ("servidor.py", None))
+
+    def test_mesma_chave_achada_por_dois_auditores_vira_uma(self):
+        a = {"dominio": "Secrets", "titulo": "Chave secreta sk_live publicada no JavaScript público",
+             "onde": "servidor.py:155-157"}
+        b = {"dominio": "Segredos / Frontend público", "titulo": "Chave secreta de pagamento sk_live entregue ao navegador",
+             "onde": "servidor.py:155-157 (rota /site/chunks/pagamento.js, carregada por /site/app.js)"}
+        self.assertTrue(self.c.mesmo_defeito(a, b))
+
+    def test_mesma_linha_com_palavras_diferentes(self):
+        a = {"dominio": "IAM / Authn", "titulo": "Sessão falsa: qualquer pessoa que mande o cookie fixo fica logada",
+             "onde": "servidor.py:25, 90-91"}
+        b = {"dominio": "Autenticação (A07)", "titulo": "Sessão é um valor fixo e igual para todos",
+             "onde": "servidor.py:25, 90-91, 246-272"}
+        self.assertTrue(self.c.mesmo_defeito(a, b))
+
+    def test_defeitos_diferentes_na_mesma_linha_continuam_separados(self):
+        a = {"dominio": "WAF / DDoS", "titulo": "Corpo de requisição lido sem limite de tamanho", "onde": "servidor.py:80-88"}
+        b = {"dominio": "IAM / Authn", "titulo": "Sem proteção contra CSRF: POSTs autenticados por cookie aceitam formulário",
+             "onde": "servidor.py:80-88, 183-189"}
+        self.assertFalse(self.c.mesmo_defeito(a, b))
+
+
 class ComCloudflare(unittest.TestCase):
     def test_divisao_de_trabalho_nos_seis_prompts(self):
         with tempfile.TemporaryDirectory() as base:
